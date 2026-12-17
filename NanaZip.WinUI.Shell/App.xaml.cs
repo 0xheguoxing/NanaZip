@@ -185,6 +185,51 @@ public partial class App : Application
                 var encVerified = File.Exists(Path.Combine(work, "out-enc", "src", "a.txt"));
                 Check("TC4.3 带密码提取加密条目",
                     encEntry.Ok && encVerified, $"exit={encEntry.ExitCode}");
+
+                // ---------- TC5 压缩包修改操作（添加/删除/重命名/哈希, 无 UI） ----------
+                var modifyArchive = Path.Combine(work, "modify.7z");
+                var modifyBase = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildCompressArgs(modifyArchive, inputs, "7z", 5),
+                    work, null, null, cts.Token);
+                Check("TC5.1 创建基底压缩包", modifyBase.Ok, $"exit={modifyBase.ExitCode}");
+
+                var extraInput = Path.Combine(work, "extra");
+                Directory.CreateDirectory(extraInput);
+                File.WriteAllText(Path.Combine(extraInput, "c.txt"), "extra-content");
+                var add = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildCompressArgs(modifyArchive, new[] { extraInput }, "7z", 5),
+                    work, null, null, cts.Token);
+                var modifyListing = EngineLauncher.ListArchiveEntries(engine, modifyArchive);
+                Check("TC5.2 添加条目进已有压缩包",
+                    add.Ok && modifyListing.Any(e => e.Name.EndsWith("c.txt")),
+                    $"条目数={modifyListing.Count}");
+
+                var deleteOp = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildDeleteArgs(modifyArchive, new[] { "src\\a.txt" }),
+                    work, null, null, cts.Token);
+                modifyListing = EngineLauncher.ListArchiveEntries(engine, modifyArchive);
+                Check("TC5.3 删除条目",
+                    deleteOp.Ok && !modifyListing.Any(e => e.Name == "src\\a.txt"),
+                    $"条目数={modifyListing.Count}");
+
+                var renameOp = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildRenameArgs(
+                        modifyArchive, "src\\b.txt", "src\\renamed.txt"),
+                    work, null, null, cts.Token);
+                modifyListing = EngineLauncher.ListArchiveEntries(engine, modifyArchive);
+                Check("TC5.4 重命名条目",
+                    renameOp.Ok && modifyListing.Any(e => e.Name == "src\\renamed.txt"),
+                    $"条目数={modifyListing.Count}");
+
+                var hashOp = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildHashArgs(modifyArchive),
+                    work, null, null, cts.Token);
+                Check("TC5.5 哈希计算", hashOp.Ok, Tail(hashOp.Output, 120));
             }
         }
         catch (Exception ex)

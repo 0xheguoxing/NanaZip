@@ -85,6 +85,31 @@ public static class EngineOperations
         return args;
     }
 
+    /// <summary>Deletes entries from an existing archive (d command).</summary>
+    public static string BuildDeleteArgs(
+        string archivePath,
+        IReadOnlyList<string> entryPaths)
+    {
+        var args = $"d -y \"{archivePath}\"";
+        foreach (var path in entryPaths)
+        {
+            args += $" \"{path}\"";
+        }
+
+        return args;
+    }
+
+    /// <summary>Renames an entry inside an existing archive (rn command).</summary>
+    public static string BuildRenameArgs(
+        string archivePath,
+        string oldPath,
+        string newPath) =>
+        $"rn -y \"{archivePath}\" \"{oldPath}\" \"{newPath}\"";
+
+    /// <summary>Computes hashes of archive contents (h command).</summary>
+    public static string BuildHashArgs(string archivePath) =>
+        $"h -y \"{archivePath}\"";
+
     public static async Task<OperationResult> RunAsync(
         string engine,
         string args,

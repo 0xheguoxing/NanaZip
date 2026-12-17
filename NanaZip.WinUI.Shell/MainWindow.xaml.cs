@@ -24,6 +24,8 @@ public sealed partial class MainWindow : Window
     private List<EngineLauncher.EntryInfo> _visibleRows = new();
     private string _currentFolder = string.Empty;
     private readonly Stack<string> _backStack = new();
+    private string _themeSetting = "auto";
+    private bool _micaEnabled = true;
 
     public MainWindow()
     {
@@ -98,9 +100,17 @@ public sealed partial class MainWindow : Window
     {
         var settings = new Dialogs.SettingsWindow();
         settings.ThemeChangeRequested += theme => this.DispatcherQueue.TryEnqueue(
-            () => this.ApplyTheme(theme));
+            () =>
+            {
+                this.ApplyTheme(theme);
+                AppSettings.Save(this._themeSetting, this._micaEnabled);
+            });
         settings.MicaChangeRequested += enabled => this.DispatcherQueue.TryEnqueue(
-            () => this.SetMica(enabled));
+            () =>
+            {
+                this.SetMica(enabled);
+                AppSettings.Save(this._themeSetting, this._micaEnabled);
+            });
         settings.RegisterSparseRequested += () => this.DispatcherQueue.TryEnqueue(
             async () => settings.SetSparseStatus(await SparsePackageRegistrar.TryRegisterAsync()));
         settings.Activate();
@@ -112,10 +122,18 @@ public sealed partial class MainWindow : Window
         {
             root.RequestedTheme = theme;
         }
+
+        this._themeSetting = theme switch
+        {
+            ElementTheme.Light => "light",
+            ElementTheme.Dark => "dark",
+            _ => "auto",
+        };
     }
 
     private void SetMica(bool enabled)
     {
+        this._micaEnabled = enabled;
         this.SystemBackdrop = enabled ? new MicaBackdrop() : null;
     }
 
@@ -132,12 +150,154 @@ public sealed partial class MainWindow : Window
 
     private void NewArchiveClick(object sender, RoutedEventArgs e)
     {
+        var addToExisting = this._lastArchivePath is not null;
+        var hint = addToExisting
+            ? "将添加到已打开的压缩包并合并同名内容。"
+            : null;
         var dialog = new Dialogs.CompressDialogWindow(
             new[] { EngineLauncher.EnsureSamples() },
-            EngineLauncher.DefaultCompressOutput);
+            this._lastArchivePath ?? EngineLauncher.DefaultCompressOutput,
+            hint);
         dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
             () => this.RunCompression(request));
         dialog.Activate();
+    }
+
+    private async void TestClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (this._lastArchivePath is null)
+            {
+                this.SetStatus("尚无压缩包可测试。");
+                return;
+            }
+
+            var engine = EngineLauncher.FindEngine();
+            if (engine is null)
+            {
+                this.SetStatus("未找到引擎。");
+                return;
+            }
+
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                $"t -y \"{this._lastArchivePath}\"",
+                Path.GetDirectoryName(this._lastArchivePath) ?? ".",
+                null, null, CancellationToken.None);
+            this.SetStatus(operation.Ok
+                ? "测试通过：所有条目完整。"
+                : $"测试发现问题（退出码 {operation.ExitCode}）。");
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"测试出错：{ex.Message}");
+        }
+    }
+
+    private void InfoClick(object sender, RoutedEventArgs e)
+    {
+        if (this._lastArchivePath is null)
+        {
+            this.SetStatus("尚无压缩包信息可查看。");
+            return;
+        }
+
+        var size = File.Exists(this._lastArchivePath)
+            ? new FileInfo(this._lastArchivePath).Length
+            : 0;
+        new Dialogs.InfoWindow(this._lastArchivePath, size, this._entries.Count).Activate();
+    }
+
+    private async void HashClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (this._lastArchivePath is null)
+            {
+                this.SetStatus("尚无压缩包可计算哈希。");
+                return;
+            }
+
+            var engine = EngineLauncher.FindEngine();
+            if (engine is null)
+            {
+                this.SetStatus("未找到引擎。");
+                return;
+            }
+
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                EngineOperations.BuildHashArgs(this._lastArchivePath),
+                Path.GetDirectoryName(this._lastArchivePath) ?? ".",
+                null, null, CancellationToken.None);
+            if (!operation.Ok)
+            {
+                this.SetStatus($"哈希计算失败（退出码 {operation.ExitCode}）。");
+                return;
+            }
+
+            new Dialogs.PreviewWindow("哈希值", operation.Output).Activate();
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"哈希出错：{ex.Message}");
+        }
+    }
+
+    private async void DeleteClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await this.RunDeleteAsync();
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"删除出错：{ex.Message}");
+        }
+    }
+
+    private async Task RunDeleteAsync()
+    {
+        if (this._lastArchivePath is null)
+        {
+            this.SetStatus("尚无压缩包。");
+            return;
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎。");
+            return;
+        }
+
+        var paths = this.FileList.SelectedItems
+            .Cast<FrameworkElement>()
+            .Select(item => item.Tag as EngineLauncher.EntryInfo)
+            .Where(entry => entry is not null)
+            .Select(entry => entry!.Name)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            this.SetStatus("请先在列表中选中要删除的条目。");
+            return;
+        }
+
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            EngineOperations.BuildDeleteArgs(this._lastArchivePath, paths),
+            Path.GetDirectoryName(this._lastArchivePath) ?? ".",
+            null, null, CancellationToken.None);
+        if (!operation.Ok)
+        {
+            this.SetStatus($"删除失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        this._entries = EngineLauncher.ListArchiveEntries(engine, this._lastArchivePath);
+        this.RefreshRows();
+        this.SetStatus($"已删除 {paths.Count} 项。");
     }
 
     private async void RunCompression(Dialogs.CompressRequest request)
@@ -592,6 +752,7 @@ public sealed partial class MainWindow : Window
         return new Border
         {
             Child = grid,
+            Tag = entry,
             BorderBrush = divider,
             BorderThickness = new Thickness(0, 0, 0, 1),
         };

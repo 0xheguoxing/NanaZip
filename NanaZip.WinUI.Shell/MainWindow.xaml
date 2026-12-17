@@ -136,8 +136,10 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarButton
+                    x:Name="TestButton"
                     Label="测试"
-                    IsEnabled="False">
+                    Click="TestClick"
+                    AutomationProperties.Name="测试">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE73E;" />
                     </AppBarButton.Icon>
@@ -160,8 +162,10 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarButton
+                    x:Name="DeleteButton"
                     Label="删除"
-                    IsEnabled="False">
+                    Click="DeleteClick"
+                    AutomationProperties.Name="删除">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE74D;" />
                     </AppBarButton.Icon>
@@ -175,15 +179,19 @@
                 </AppBarButton>
                 <AppBarSeparator />
                 <AppBarButton
+                    x:Name="InfoButton"
                     Label="信息"
-                    IsEnabled="False">
+                    Click="InfoClick"
+                    AutomationProperties.Name="信息">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE946;" />
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarButton
+                    x:Name="HashButton"
                     Label="哈希"
-                    IsEnabled="False">
+                    Click="HashClick"
+                    AutomationProperties.Name="哈希">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE9D9;" />
                     </AppBarButton.Icon>

@@ -25,7 +25,7 @@ public sealed partial class CompressDialogWindow : Window
     /// <summary>Raised once when the user confirms the dialog.</summary>
     public event Action<CompressRequest>? CompressRequested;
 
-    public CompressDialogWindow(string[] inputs, string defaultOutputPath)
+    public CompressDialogWindow(string[] inputs, string defaultOutputPath, string? hint = null)
     {
         this.InitializeComponent();
         this.Title = "新建压缩包 - NanaZip";
@@ -38,7 +38,7 @@ public sealed partial class CompressDialogWindow : Window
         }
 
         this._inputs = inputs;
-        this.InputsText.Text = string.Join(" | ", inputs);
+        this.InputsText.Text = hint ?? string.Join(" | ", inputs);
         this.OutputBox.Text = defaultOutputPath;
     }
 
