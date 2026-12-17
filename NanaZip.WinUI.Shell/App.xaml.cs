@@ -1,0 +1,208 @@
+using Microsoft.UI.Xaml;
+using NanaZip.WinUI.Shell.Interop;
+using System.IO;
+
+namespace NanaZip.WinUI.Shell;
+
+/// <summary>
+/// Phase 0 spike entry point for the WinUI 3 shell.
+/// Supports a headless "--selftest" mode that runs the engine smoke flow
+/// without creating any window (used for CI-style verification).
+/// </summary>
+public partial class App : Application
+{
+    private MainWindow? _window;
+
+    public App()
+    {
+        this.InitializeComponent();
+    }
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        var commandLine = Environment.GetCommandLineArgs();
+        if (commandLine.Contains("--selftest"))
+        {
+            _ = RunSelfTestAsync();
+            return;
+        }
+
+        this._window = new MainWindow();
+        this._window.Activate();
+
+        if (commandLine.Contains("--demo"))
+        {
+            this._window.RunDemoOnLaunch();
+        }
+    }
+
+    /// <summary>
+    /// Headless self-test: drives the real engine binary through the same
+    /// code paths the UI dialogs use (argument builders + runner), then
+    /// asserts expected outcomes. No window is created.
+    /// Exit code: 0 = all assertions passed, 1 = at least one failed.
+    /// </summary>
+    private static async Task RunSelfTestAsync()
+    {
+        var logPath = Path.Combine(Path.GetTempPath(), "NanaZipShellSelfTest.log");
+        var lines = new List<string> { $"selftest start {DateTime.Now:HH:mm:ss}" };
+        var checks = new List<(string Name, bool Passed, string Detail)>();
+
+        void Check(string name, bool passed, string detail) =>
+            checks.Add((name, passed, detail));
+        void Info(string text) => lines.Add($"INFO: {text}");
+        static string Tail(string text, int length) =>
+            text.ReplaceLineEndings(" § ")[^Math.Min(length, text.Length)..];
+
+        try
+        {
+            // ---------- TC1 基础冒烟：压缩 → 校验 → 列表解析 ----------
+            Info("TC1: 冒烟流程（a → t → l -slt），经 CompressSmokeAsync");
+            var smokeCts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+            var percentLog = new List<int>();
+            var result = await EngineLauncher.CompressSmokeAsync(
+                null,
+                status => lines.Add($"STATUS: {status}"),
+                percent => percentLog.Add(percent),
+                smokeCts.Token);
+            Check("TC1.1 压缩+校验成功", result.Success, result.Summary);
+            Check("TC1.2 进度回调被触发", percentLog.Count > 0,
+                $"回调 {percentLog.Count} 次，首末值 {percentLog.FirstOrDefault()}%→{percentLog.LastOrDefault()}%");
+            Check("TC1.3 网格行已解析(≥3)", result.Entries.Count >= 3,
+                $"实际 {result.Entries.Count} 行");
+            Check("TC1.4 无杂行(压缩包自身不入列表)", result.Success
+                && !result.Entries.Any(e => e.Name.Contains(':')),
+                "首块(压缩包头)已被跳过");
+            var folderRow = result.Entries.FirstOrDefault(e => e.IsFolder);
+            Check("TC1.5 文件夹行:大小占位—/标记D", folderRow is not null
+                && folderRow.SizeText == "—", folderRow?.Attributes ?? "无文件夹行");
+            var fileRow = result.Entries.FirstOrDefault(e => !e.IsFolder);
+            Check("TC1.6 文件行:人类可读大小", fileRow is not null
+                && fileRow.SizeText.EndsWith("KB"), fileRow?.SizeText ?? "无文件行");
+            foreach (var entry in result.Entries)
+            {
+                lines.Add(
+                    $"ROW: {entry.Name} | size={entry.SizeText} | packed={entry.PackedText}"
+                    + $" | ratio={entry.RatioText} | modified={entry.ModifiedText}"
+                    + $" | attr={entry.Attributes} | folder={entry.IsFolder}");
+            }
+
+            // ---------- TC3 导航模型（纯函数，无 UI） ----------
+            Info("TC3: ChildrenOf / Descend / Ascend（阶段 3 浏览器导航）");
+            var rootChildren = ArchiveNavigation.ChildrenOf(result.Entries, string.Empty);
+            Check("TC3.1 根目录仅列直接子项",
+                rootChildren.Count == 1 && rootChildren[0].Name == "src",
+                $"实际 {rootChildren.Count} 项: {string.Join(", ", rootChildren.Select(e => e.Name))}");
+            var childFolder = ArchiveNavigation.Descend(string.Empty, "src");
+            Check("TC3.2 Descend 计算子路径", childFolder == "src", childFolder ?? "null");
+            var subChildren = ArchiveNavigation.ChildrenOf(result.Entries, childFolder!);
+            Check("TC3.3 子目录列出全部文件",
+                subChildren.Count == 2 && subChildren.All(e => !e.IsFolder),
+                $"实际 {subChildren.Count} 项");
+            Check("TC3.4 列表显示用叶子名",
+                subChildren.All(e => e.DisplayName is "a.txt" or "b.txt"),
+                string.Join(", ", subChildren.Select(e => e.DisplayName)));
+            var ascended = ArchiveNavigation.Ascend(childFolder!);
+            Check("TC3.5 Ascend 返回根", ascended == string.Empty, ascended ?? "null");
+            Check("TC3.6 根目录无法再上级", ArchiveNavigation.Ascend(string.Empty) is null,
+                "根目录 Ascend 返回 null");
+            var deep = ArchiveNavigation.Descend(childFolder!, "core");
+            Check("TC3.7 多级 Descend", deep == "src/core", deep);
+
+            // ---------- TC2 阶段2管线：加密压缩 → 错误密码 → 正确密码解压 ----------
+            Info("TC2: zip(带密码+级别5) → 错误密码拒绝 → 正确密码解压+文件核对");
+            var engine = EngineLauncher.FindEngine();
+            Check("TC2.0 引擎可定位", engine is not null, engine ?? "未找到");
+            if (engine is not null)
+            {
+                var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+                var work = Path.Combine(Path.GetTempPath(), "NanaZipShellPhase2Test");
+                Directory.CreateDirectory(work);
+                var inputs = new[] { EngineLauncher.EnsureSamples() };
+                var zipPath = Path.Combine(work, "protected.zip");
+
+                var compressArgs = EngineOperations.BuildCompressArgs(
+                    zipPath, inputs, "zip", 5, "test123");
+                Info($"压缩参数: {compressArgs}");
+                var compress = await EngineOperations.RunAsync(
+                    engine, compressArgs, work, null, null, cts.Token);
+                Check("TC2.1 带密码压缩成功", compress.Ok, $"exit={compress.ExitCode}");
+                Check("TC2.2 加密包落盘", File.Exists(zipPath),
+                    $"{(File.Exists(zipPath) ? new FileInfo(zipPath).Length : 0)} 字节");
+
+                var wrong = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractArgs(
+                        zipPath, Path.Combine(work, "out-wrong"), "badpwd", "-y"),
+                    work, null, null, cts.Token);
+                Check("TC2.3 错误密码被拒绝", !wrong.Ok, $"exit={wrong.ExitCode}");
+                Check("TC2.4 UI能识别需要密码", wrong.NeedsPassword,
+                    Tail(wrong.Output, 200));
+
+                var right = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractArgs(
+                        zipPath, Path.Combine(work, "out-ok"), "test123", "-y"),
+                    work, null, null, cts.Token);
+                var filesVerified = File.Exists(Path.Combine(work, "out-ok", "src", "a.txt"))
+                    && File.Exists(Path.Combine(work, "out-ok", "src", "b.txt"));
+                Check("TC2.5 正确密码解压成功", right.Ok, $"exit={right.ExitCode}");
+                Check("TC2.6 解压产物文件核对", filesVerified,
+                    "out-ok\\src\\a.txt 与 b.txt 均存在");
+
+                var sampleArchive = Path.Combine(
+                    Path.GetTempPath(), "NanaZipShellSmoke", "sample.7z");
+                var extract7z = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractArgs(
+                        sampleArchive, Path.Combine(work, "out-7z"), null, "-y"),
+                    work, null, null, cts.Token);
+                Check("TC2.7 7z 无密码解压", extract7z.Ok, $"exit={extract7z.ExitCode}");
+
+                // ---------- TC4 单文件提取（阶段 4 预览管线, 无 UI） ----------
+                var single = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractFileArgs(
+                        sampleArchive, Path.Combine(work, "out-single"), "src\\a.txt"),
+                    work, null, null, cts.Token);
+                var singleVerified = File.Exists(
+                    Path.Combine(work, "out-single", "src", "a.txt"));
+                Check("TC4.1 单文件提取成功",
+                    single.Ok && singleVerified, $"exit={single.ExitCode}");
+                var protectedListing = EngineLauncher.ListArchiveEntries(engine, zipPath);
+                Check("TC4.2 列表标记加密条目",
+                    protectedListing.Any(e => e.IsEncrypted),
+                    $"{protectedListing.Count(e => e.IsEncrypted)}/"
+                    + $"{protectedListing.Count} 条标记 Encrypted=+");
+                var encEntry = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractFileArgs(
+                        zipPath,
+                        Path.Combine(work, "out-enc"),
+                        "src\\a.txt",
+                        "test123"),
+                    work, null, null, cts.Token);
+                var encVerified = File.Exists(Path.Combine(work, "out-enc", "src", "a.txt"));
+                Check("TC4.3 带密码提取加密条目",
+                    encEntry.Ok && encVerified, $"exit={encEntry.ExitCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            checks.Add(("自测流程异常", false, ex.Message));
+        }
+
+        lines.Add("--- assertions ---");
+        foreach (var check in checks)
+        {
+            lines.Add(
+                $"[{(check.Passed ? "PASS" : "FAIL")}] {check.Name} | {check.Detail}");
+        }
+
+        var passed = checks.Count(check => check.Passed);
+        lines.Add($"CHECK-SUMMARY: {passed}/{checks.Count} passed");
+        lines.Add("selftest done");
+        await File.WriteAllLinesAsync(logPath, lines);
+        Environment.Exit(passed == checks.Count && checks.Count > 0 ? 0 : 1);
+    }
+}

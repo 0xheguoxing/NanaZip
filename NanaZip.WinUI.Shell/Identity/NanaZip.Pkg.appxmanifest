@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap13="http://schemas.microsoft.com/appx/manifest/uap/windows10/13"
+    IgnorableNamespaces="uap13">
+
+    <Identity
+        Name="NanaZip.Pkg"
+        Publisher="CN=NanaZip Dev"
+        Version="1.0.0.0" />
+
+    <Properties>
+        <DisplayName>NanaZip Shell Identity</DisplayName>
+        <PublisherDisplayName>NanaZip Dev</PublisherDisplayName>
+        <Logo>Assets\PackageLogo.png</Logo>
+        <uap13:AllowExternalContent>true</uap13:AllowExternalContent>
+    </Properties>
+
+    <Resources>
+        <Resource Language="en-us" />
+        <Resource Language="zh-cn" />
+    </Resources>
+
+    <Dependencies>
+        <TargetDeviceFamily
+            Name="Windows.Desktop"
+            MinVersion="10.0.19041.0"
+            MaxVersionTested="10.0.26100.0" />
+    </Dependencies>
+</Package>

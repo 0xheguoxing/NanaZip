@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanaZip · WinUI 3 界面设计稿</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+        background: #e4e4e4;
+        color: #1b1b1b;
+        line-height: 1.6;
+    }
+    .page { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
+
+    header.top { padding: 8px 0 20px; }
+    header.top h1 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 30px; font-weight: 600; }
+    header.top .sub { color: #5d5d5d; margin-top: 4px; font-size: 14px; }
+    .chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip-top {
+        font-size: 12px; padding: 4px 12px; border-radius: 12px;
+        background: #ffffff; border: 1px solid rgba(0,0,0,.08); color: #444;
+    }
+    .chip-top.acc { background: #005fb8; border-color: transparent; color: #fff; }
+
+    nav.anchors {
+        position: sticky; top: 0; z-index: 50; margin: 0 -20px 28px; padding: 10px 20px;
+        background: rgba(228,228,228,.92); backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(0,0,0,.06); display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    nav.anchors a {
+        font-size: 12px; color: #333; text-decoration: none; padding: 5px 12px; border-radius: 5px;
+    }
+    nav.anchors a:hover { background: rgba(0,0,0,.06); }
+
+    section { margin-bottom: 56px; }
+    section > h2 {
+        font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+        font-size: 22px; font-weight: 600; margin-bottom: 2px;
+    }
+    section > .desc { color: #5d5d5d; font-size: 13px; margin-bottom: 16px; }
+    .notes {
+        margin-top: 14px; padding: 12px 16px; background: #ffffff; border: 1px solid rgba(0,0,0,.07);
+        border-radius: 8px; font-size: 12.5px; color: #444;
+    }
+    .notes b { color: #111; }
+    .notes li { margin-left: 18px; margin-top: 2px; }
+    .tag {
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px;
+        background: #eef3fa; color: #0b5394; padding: 1px 6px; border-radius: 4px;
+    }
+
+    /* ---------- theme tokens ---------- */
+    .theme-light {
+        --bg: #f3f3f3; --layer: #fbfbfb; --card: #ffffff; --card2: #f6f6f6;
+        --stroke: rgba(0,0,0,.07); --stroke2: rgba(0,0,0,.12);
+        --text: #1b1b1b; --text2: #5d5d5d; --text3: #8a8a8a;
+        --accent: #005fb8; --accent-hover: #1a6fc0; --accent-text: #ffffff;
+        --accent-soft: rgba(0,95,184,.10); --sel: rgba(0,95,184,.10);
+        --subtle: rgba(0,0,0,.045); --subtle-hover: rgba(0,0,0,.07);
+        --menu: rgba(249,249,249,.92);
+        --mica: radial-gradient(900px 360px at 12% -10%, rgba(0,120,212,.07), transparent 60%),
+                radial-gradient(700px 300px at 95% 0%, rgba(140,80,220,.045), transparent 55%),
+                var(--bg);
+        --danger: #c42b1c; --warn-bg: #fff4ce; --warn-br: rgba(160,110,0,.35);
+        --ok: #0f7b0f;
+    }
+    .theme-dark {
+        --bg: #202020; --layer: #2a2a2a; --card: #2d2d2d; --card2: #333333;
+        --stroke: rgba(255,255,255,.08); --stroke2: rgba(255,255,255,.15);
+        --text: #f0f0f0; --text2: #a6a6a6; --text3: #7a7a7a;
+        --accent: #4cc2ff; --accent-hover: #63cdff; --accent-text: #001322;
+        --accent-soft: rgba(76,194,255,.12); --sel: rgba(76,194,255,.12);
+        --subtle: rgba(255,255,255,.05); --subtle-hover: rgba(255,255,255,.09);
+        --menu: rgba(43,43,43,.92);
+        --mica: radial-gradient(900px 360px at 12% -10%, rgba(76,194,255,.05), transparent 60%),
+                radial-gradient(700px 300px at 95% 0%, rgba(140,80,220,.04), transparent 55%),
+                var(--bg);
+        --danger: #ff99a4; --warn-bg: rgba(138,91,0,.25); --warn-br: rgba(255,200,60,.35);
+        --ok: #6ccb5f;
+    }
+
+    /* ---------- window frame ---------- */
+    .window {
+        border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+        border: 1px solid rgba(0,0,0,.12);
+        box-shadow: 0 10px 34px rgba(0,0,0,.16), 0 2px 8px rgba(0,0,0,.08);
+        background: var(--mica); color: var(--text);
+    }
+    .titlebar { height: 38px; display: flex; align-items: center; }
+    .titlebar .tb-title {
+        display: flex; align-items: center; gap: 10px; padding-left: 14px;
+        font-size: 12px; color: var(--text2); flex: 1; min-width: 0;
+    }
+    .titlebar .tb-title .ico-app { flex: none; }
+    .titlebar .tb-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .caption { display: flex; }
+    .cap {
+        width: 46px; height: 38px; display: flex; align-items: center; justify-content: center;
+        font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10px; color: var(--text);
+    }
+    .cap:hover { background: var(--subtle-hover); }
+    .cap.close:hover { background: var(--danger); color: #fff; }
+    .tb-btn {
+        width: 44px; height: 38px; display: flex; align-items: center; justify-content: center;
+        font-size: 15px; color: var(--text);
+    }
+    .tb-btn:hover { background: var(--subtle-hover); }
+    .taskchip {
+        display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 10px;
+        background: var(--accent-soft); color: var(--accent); font-size: 12px;
+    }
+    .flyout {
+        width: 330px; border-radius: 8px; padding: 6px; color: var(--text);
+        background: var(--menu); backdrop-filter: blur(24px) saturate(1.3);
+        border: 1px solid rgba(0,0,0,.1); box-shadow: 0 8px 24px rgba(0,0,0,.16); font-size: 13px;
+    }
+    .flyout .fh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--text2); }
+    .flyout .frw { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 4px; }
+    .flyout .frw:hover { background: var(--subtle-hover); }
+    .flyout .frw .fp { flex: 1; min-width: 0; }
+    .flyout .frw .fa { font-size: 11px; color: var(--text3); white-space: nowrap; }
+    .flyout .mini { height: 3px; border-radius: 2px; background: var(--subtle); margin-top: 4px; overflow: hidden; }
+    .flyout .mini > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+
+    /* ---------- navigation view ---------- */
+    .body { display: flex; flex: 1; min-height: 0; }
+    .nav { width: 216px; flex: none; padding: 4px 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+    .navitem {
+        position: relative; display: flex; align-items: center; gap: 14px;
+        height: 36px; padding: 0 12px; border-radius: 5px; font-size: 14px; color: var(--text);
+    }
+    .navitem .i { font-size: 16px; color: var(--text2); }
+    .navitem.sel { background: var(--subtle); font-weight: 600; }
+    .navitem.sel::before {
+        content: ""; position: absolute; left: 0; top: 10px; width: 3px; height: 16px;
+        border-radius: 2px; background: var(--accent);
+    }
+    .navitem .badge {
+        margin-left: auto; font-size: 11px; background: var(--accent); color: var(--accent-text);
+        border-radius: 9px; padding: 0 7px; line-height: 17px;
+    }
+    .navitem .chev { margin-left: auto; font-size: 10px; color: var(--text3); }
+    .nav .sep { height: 1px; background: var(--stroke); margin: 6px 10px; }
+    .nav .foot { margin-top: auto; }
+
+    .content { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 4px 12px 0 4px; }
+
+    /* ---------- breadcrumb + search ---------- */
+    .crumbs { display: flex; align-items: center; gap: 4px; padding: 4px 0 8px; }
+    .navbtn {
+        width: 32px; height: 32px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+        color: var(--text2); font-size: 14px;
+    }
+    .navbtn:hover { background: var(--subtle-hover); }
+    .pathbox {
+        flex: 1; display: flex; align-items: center; gap: 2px; height: 32px; min-width: 0;
+        background: var(--card); border: 1px solid var(--stroke); border-radius: 4px; padding: 0 8px;
+    }
+    .crumb { font-size: 13px; padding: 3px 8px; border-radius: 4px; color: var(--text); white-space: nowrap; }
+    .crumb:hover { background: var(--subtle-hover); }
+    .crumb.cur { background: var(--subtle); font-weight: 600; }
+    .crumb-chev { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 8px; color: var(--text3); }
+    .search {
+        width: 180px; flex: none; display: flex; align-items: center; gap: 8px; height: 32px;
+        background: var(--card); border: 1px solid var(--stroke); border-radius: 4px; padding: 0 10px;
+        color: var(--text3); font-size: 13px;
+    }
+
+    /* ---------- command bar ---------- */
+    .cbar {
+        display: flex; align-items: center; gap: 2px; padding: 3px 4px; margin-bottom: 8px;
+        background: var(--layer); border: 1px solid var(--stroke); border-radius: 6px;
+    }
+    .cb {
+        display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+        border-radius: 4px; font-size: 13px; color: var(--text); white-space: nowrap;
+    }
+    .cb .i { font-size: 16px; color: var(--text2); }
+    .cb:hover { background: var(--subtle-hover); }
+    .cb.primary .i { color: var(--accent); }
+    .csep { width: 1px; height: 20px; background: var(--stroke2); margin: 0 5px; }
+    .cbar .right { margin-left: auto; }
+
+    /* ---------- file list ---------- */
+    .flist { background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; overflow: hidden; }
+    .gridhead, .frow {
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) 100px 100px 64px 150px 44px;
+        align-items: center; padding: 0 14px;
+    }
+    .gridhead { height: 34px; background: var(--card2); border-bottom: 1px solid var(--stroke); font-size: 12px; color: var(--text2); }
+    .gridhead .num, .frow .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .gridhead .i { font-size: 10px; margin-left: 3px; color: var(--accent); }
+    .frow { height: 38px; font-size: 13px; border-bottom: 1px solid rgba(128,128,128,.12); }
+    .frow:last-child { border-bottom: none; }
+    .frow:hover { background: var(--subtle); }
+    .frow.sel { background: var(--sel); }
+    .frow.sel:hover { background: var(--sel); }
+    .fname { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .fname .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fname .i { font-size: 16px; color: var(--accent); flex: none; }
+    .fname .i.file { color: var(--text3); }
+    .frow .dim { color: var(--text3); }
+    .frow .attr { color: var(--text3); font-size: 12px; }
+
+    /* ---------- status bar ---------- */
+    .sbar {
+        display: flex; align-items: center; gap: 18px; height: 34px; margin-top: 8px;
+        padding: 0 14px; font-size: 12px; color: var(--text2);
+        background: var(--layer); border: 1px solid var(--stroke); border-radius: 6px 6px 0 0;
+    }
+    .sbar .right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+    .sbar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+    .winbottom { height: 4px; }
+
+    /* ---------- generic controls ---------- */
+    .i { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; }
+    .btn {
+        display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px;
+        border-radius: 4px; font-size: 14px; background: var(--card);
+        border: 1px solid var(--stroke2); color: var(--text);
+    }
+    .btn:hover { background: var(--card2); }
+    .btn.acc { background: var(--accent); border-color: transparent; color: var(--accent-text); font-weight: 600; }
+    .btn.acc:hover { background: var(--accent-hover); }
+    .btn.small { height: 28px; padding: 0 12px; font-size: 12px; }
+
+    .input {
+        display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
+        background: var(--card); border: 1px solid var(--stroke2); border-bottom-color: var(--accent);
+        border-radius: 4px; font-size: 13px; color: var(--text);
+    }
+    .input .ph { color: var(--text3); }
+
+    .segmented { display: inline-flex; padding: 3px; gap: 2px; background: var(--card2); border: 1px solid var(--stroke); border-radius: 6px; }
+    .seg { padding: 5px 16px; border-radius: 4px; font-size: 13px; color: var(--text2); }
+    .seg.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+    .sw { width: 40px; height: 20px; border-radius: 10px; border: 1px solid var(--stroke2); position: relative; background: var(--card); flex: none; }
+    .sw::after {
+        content: ""; position: absolute; top: 50%; left: 3px; transform: translateY(-50%);
+        width: 12px; height: 12px; border-radius: 50%; background: var(--text2);
+    }
+    .sw.on { background: var(--accent); border-color: transparent; }
+    .sw.on::after { left: auto; right: 3px; background: var(--accent-text); }
+
+    .radio { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); }
+    .radio .rc {
+        width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--stroke2);
+        background: var(--card); flex: none; position: relative;
+    }
+    .radio.on .rc { border: 5px solid var(--accent); background: var(--accent-text); }
+
+    .dropdown {
+        display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
+        height: 32px; min-width: 160px; padding: 0 10px; border-radius: 4px;
+        background: var(--card); border: 1px solid var(--stroke2); font-size: 13px; color: var(--text);
+    }
+    .dropdown .i { font-size: 10px; color: var(--text2); }
+
+    .expander { background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; overflow: hidden; }
+    .exp-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; font-size: 13px; font-weight: 600; }
+    .exp-head .i { font-size: 10px; color: var(--text2); }
+    .exp-body { padding: 4px 14px 14px; border-top: 1px solid var(--stroke); }
+
+    .infobar {
+        display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 5px;
+        font-size: 13px; border: 1px solid;
+    }
+    .infobar.info { background: var(--accent-soft); border-color: rgba(0,95,184,.25); }
+    .infobar.warn { background: var(--warn-bg); border-color: var(--warn-br); }
+    .infobar .i { font-size: 16px; color: var(--accent); flex: none; }
+
+    .pgs { height: 4px; border-radius: 2px; background: var(--subtle); position: relative; overflow: hidden; }
+    .pgs > span { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+
+    /* ---------- dialog mockups ---------- */
+    .stage { padding: 30px 0 6px; display: flex; justify-content: center; }
+    .dlg {
+        width: 640px; max-width: 100%; border-radius: 8px; overflow: hidden;
+        background: var(--mica); color: var(--text); border: 1px solid rgba(0,0,0,.14);
+        box-shadow: 0 12px 40px rgba(0,0,0,.18);
+    }
+    .dlg-head { padding: 18px 24px 6px; }
+    .dlg-head .t { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 20px; font-weight: 600; }
+    .dlg-head .s { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+    .dlg-body { padding: 12px 24px; display: flex; flex-direction: column; gap: 14px; }
+    .dlg-foot {
+        display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px;
+        background: var(--layer); border-top: 1px solid var(--stroke);
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field > label { font-size: 12.5px; font-weight: 600; color: var(--text2); }
+    .field .row { display: flex; gap: 8px; align-items: center; }
+    .field .row .input { flex: 1; }
+    .summary-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; font-size: 13px; }
+    .summary-row .i { color: var(--accent); font-size: 18px; }
+    .optrow { display: flex; align-items: center; gap: 12px; }
+    .optrow .lbl { font-size: 13px; width: 96px; flex: none; color: var(--text); }
+    .optrow .hint { margin-left: auto; font-size: 12px; color: var(--text3); }
+
+    .slider { display: flex; align-items: center; gap: 12px; }
+    .slider .track { flex: 1; height: 4px; border-radius: 2px; background: var(--subtle); position: relative; }
+    .slider .track::before { content: ""; position: absolute; left: 0; top: 0; height: 100%; width: 58%; background: var(--accent); border-radius: 2px; }
+    .slider .thumb { position: absolute; left: 58%; top: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 4px solid var(--accent-text); box-shadow: 0 0 0 1px var(--stroke2); }
+    .slider .val { font-size: 13px; font-variant-numeric: tabular-nums; width: 64px; text-align: right; }
+
+    /* ---------- home page ---------- */
+    .home-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .hcard {
+        background: var(--card); border: 1px solid var(--stroke); border-radius: 8px;
+        padding: 16px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .hcard:hover { background: var(--card2); }
+    .hcard .hi { width: 36px; height: 36px; border-radius: 6px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 18px; }
+    .hcard .ht { font-size: 14px; font-weight: 600; }
+    .hcard .hd { font-size: 12px; color: var(--text2); }
+    .dropzone {
+        border: 1.5px dashed var(--stroke2); border-radius: 8px; padding: 26px;
+        display: flex; flex-direction: column; align-items: center; gap: 6px;
+        color: var(--text2); font-size: 13px; margin-bottom: 10px; background: var(--card);
+    }
+    .dropzone .i { font-size: 26px; color: var(--text3); }
+    .recent { background: var(--card); border: 1px solid var(--stroke); border-radius: 8px; }
+    .recent .rh { padding: 12px 16px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--stroke); color: var(--text2); }
+    .rrow { display: flex; align-items: center; gap: 12px; padding: 11px 16px; font-size: 13px; border-bottom: 1px solid rgba(128,128,128,.1); }
+    .rrow:last-child { border-bottom: none; }
+    .rrow .i { color: var(--accent); font-size: 16px; }
+    .rrow .rd { color: var(--text2); font-size: 12px; }
+    .rrow .time { margin-left: auto; color: var(--text3); font-size: 12px; white-space: nowrap; }
+    .stchip { font-size: 11px; padding: 2px 8px; border-radius: 9px; }
+    .stchip.ok { background: rgba(15,123,15,.12); color: var(--ok); }
+    .stchip.warn { background: var(--warn-bg); color: #9a6a00; }
+
+    /* ---------- settings ---------- */
+    .setgrid { display: flex; flex-direction: column; gap: 8px; }
+    .setrow {
+        display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+        background: var(--card); border: 1px solid var(--stroke); border-radius: 6px;
+    }
+    .setrow .sic {
+        width: 36px; height: 36px; border-radius: 5px; background: var(--accent-soft);
+        display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 17px; flex: none;
+    }
+    .setrow .st { min-width: 0; flex: 1; }
+    .setrow .st .a { font-size: 14px; font-weight: 600; }
+    .setrow .st .b { font-size: 12px; color: var(--text2); }
+    .assoc { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+    .chipx { font-size: 12px; padding: 5px 12px; border-radius: 14px; border: 1px solid var(--stroke2); color: var(--text2); }
+    .chipx.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+    /* ---------- context menu ---------- */
+    .deskbg {
+        padding: 40px; border-radius: 12px;
+        background:
+            radial-gradient(500px 240px at 80% 20%, rgba(0,120,212,.10), transparent 60%),
+            radial-gradient(400px 260px at 15% 80%, rgba(0,160,120,.08), transparent 55%),
+            #d9dde3;
+        display: flex; gap: 14px; align-items: flex-start;
+    }
+    .menu {
+        width: 292px; border-radius: 8px; padding: 5px;
+        background: var(--menu); backdrop-filter: blur(24px) saturate(1.3);
+        border: 1px solid rgba(0,0,0,.10);
+        box-shadow: 0 8px 26px rgba(0,0,0,.22);
+    }
+    .menu.theme-dark { border-color: rgba(255,255,255,.12); }
+    .mrow { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; border-radius: 4px; font-size: 13px; color: var(--text); }
+    .mrow:hover { background: var(--subtle-hover); }
+    .mrow .mi { width: 16px; text-align: center; font-size: 15px; color: var(--text2); flex: none; }
+    .mrow .sub { margin-left: auto; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10px; color: var(--text3); }
+    .mrow.nz .mi { color: var(--accent); }
+    .msep { height: 1px; background: rgba(128,128,128,.25); margin: 5px 8px; }
+    .mlink { width: 10px; height: 220px; align-self: center; display: flex; align-items: center; justify-content: center; }
+    .mlink::before { content: ""; width: 14px; height: 1px; background: rgba(128,128,128,.5); }
+
+    /* ---------- tokens ---------- */
+    .tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .tok { background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
+    .tok .sw2 { height: 56px; }
+    .tok .lab { padding: 10px 12px; font-size: 12px; color: #444; }
+    .tok .lab b { display: block; color: #111; font-size: 12.5px; }
+    .ramp { background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .ramp .rr { display: flex; align-items: baseline; gap: 16px; }
+    .ramp .rr .spec { margin-left: auto; font-family: Consolas, monospace; font-size: 11px; color: #777; }
+
+    footer.end { margin-top: 40px; padding-top: 16px; border-top: 1px solid rgba(0,0,0,.1); color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+    <h1>NanaZip · WinUI 3 界面设计稿</h1>
+    <div class="sub">仅重建 UI 层 —— NanaZip.Core / K7User / ShellExtension / 命令行接口零改动 · 设计基准 Fluent 2 · 单窗口无侧边栏</div>
+    <div class="chips">
+        <span class="chip-top acc">WinUI 3 · Windows App SDK</span>
+        <span class="chip-top">单窗口 · 无侧边栏</span>
+        <span class="chip-top">免安装单目录 + 稀疏包身份</span>
+        <span class="chip-top">保留 Win11 新式右键菜单</span>
+        <span class="chip-top">Mica · 暗色模式</span>
+        <span class="chip-top">80 种语言 resw 直接复用</span>
+    </div>
+</header>
+
+<nav class="anchors">
+    <a href="#s1">主窗口 · 亮色</a>
+    <a href="#s2">主窗口 · 暗色</a>
+    <a href="#s3">空状态 · 主页</a>
+    <a href="#s4">压缩对话框</a>
+    <a href="#s5">解压对话框</a>
+    <a href="#s6">进度窗口</a>
+    <a href="#s7">设置</a>
+    <a href="#s8">Win11 右键菜单</a>
+    <a href="#s9">设计规范</a>
+</nav>
+
+<!-- ================= 1 主窗口 亮色 ================= -->
+<section id="s1">
+    <h2>主窗口 · 浏览器页（亮色 / Mica）</h2>
+    <p class="desc">打开 backup-2026.7z 后浏览 src/core 目录的状态。无侧边栏：标题栏放设置齿轮，顶部面包屑 + 命令栏，中部虚拟化列表，底部状态栏。</p>
+    <div class="window theme-light">
+        <div class="titlebar">
+            <div class="tb-title">
+                <svg class="ico-app" width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#005fb8"/><path d="M4 6.5h8M4 9.5h8M6 3.5v9M10 3.5v9" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <span>backup-2026.7z &nbsp;·&nbsp; NanaZip</span>
+            </div>
+            <div class="tb-btn"><span class="i">&#xE713;</span></div>
+            <div class="caption">
+                <div class="cap"><span class="i">&#xE921;</span></div>
+                <div class="cap"><span class="i">&#xE922;</span></div>
+                <div class="cap close"><span class="i">&#xE8BB;</span></div>
+            </div>
+        </div>
+        <div class="body">
+            <div class="content" style="padding:4px 12px 0;">
+                <div class="crumbs">
+                    <div class="navbtn"><span class="i">&#xE72B;</span></div>
+                    <div class="navbtn"><span class="i">&#xE74A;</span></div>
+                    <div class="pathbox">
+                        <div class="crumb">backup-2026.7z</div>
+                        <span class="crumb-chev">&#xE76C;</span>
+                        <div class="crumb">src</div>
+                        <span class="crumb-chev">&#xE76C;</span>
+                        <div class="crumb cur">core</div>
+                    </div>
+                    <div class="search"><span class="i">&#xE721;</span>搜索</div>
+                </div>
+                <div class="cbar">
+                    <div class="cb primary"><span class="i">&#xE710;</span>添加</div>
+                    <div class="cb"><span class="i">&#xE838;</span>解压到</div>
+                    <div class="cb"><span class="i">&#xE73E;</span>测试</div>
+                    <div class="csep"></div>
+                    <div class="cb"><span class="i">&#xE8C8;</span>复制</div>
+                    <div class="cb"><span class="i">&#xE8C6;</span>移动</div>
+                    <div class="cb"><span class="i">&#xE74D;</span>删除</div>
+                    <div class="cb"><span class="i">&#xE8AC;</span>重命名</div>
+                    <div class="csep"></div>
+                    <div class="cb"><span class="i">&#xE946;</span>信息</div>
+                    <div class="cb"><span class="i">&#xE9D9;</span>哈希</div>
+                    <div class="right"></div>
+                    <div class="cb"><span class="i">&#xE8CB;</span>排序</div>
+                    <div class="cb"><span class="i">&#xE8A9;</span>视图</div>
+                    <div class="cb"><span class="i">&#xE712;</span></div>
+                </div>
+                <div class="flist">
+                    <div class="gridhead">
+                        <div>名称<span class="i">&#xE8CB;</span></div>
+                        <div class="num">大小</div>
+                        <div class="num">压缩后</div>
+                        <div class="num">比率</div>
+                        <div>修改时间</div>
+                        <div>属性</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i">&#xE8B7;</span><span class="nm">bindings</span></div>
+                        <div class="num dim">8 项</div><div class="num dim">—</div><div class="num dim">—</div>
+                        <div class="dim">2026/10/28 14:02</div><div class="attr">D</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i">&#xE8B7;</span><span class="nm">compress</span></div>
+                        <div class="num dim">15 项</div><div class="num dim">—</div><div class="num dim">—</div>
+                        <div class="dim">2026/11/02 09:14</div><div class="attr">D</div>
+                    </div>
+                    <div class="frow sel">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">archive_writer.cpp</span></div>
+                        <div class="num">48.2 KB</div><div class="num">9.8 KB</div><div class="num">20%</div>
+                        <div class="dim">2026/11/02 09:14</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">index_builder.cpp</span></div>
+                        <div class="num">36.5 KB</div><div class="num">7.1 KB</div><div class="num">19%</div>
+                        <div class="dim">2026/10/30 18:47</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">pipeline.h</span></div>
+                        <div class="num">8.4 KB</div><div class="num">2.2 KB</div><div class="num">26%</div>
+                        <div class="dim">2026/10/30 18:47</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">crc32.h</span></div>
+                        <div class="num">3.1 KB</div><div class="num">1.0 KB</div><div class="num">32%</div>
+                        <div class="dim">2026/09/12 10:05</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">mersenne_twister.cpp</span></div>
+                        <div class="num">12.7 KB</div><div class="num">3.4 KB</div><div class="num">27%</div>
+                        <div class="dim">2026/08/21 22:30</div><div class="attr">A</div>
+                    </div>
+                </div>
+                <div class="sbar">
+                    <span>共 1,247 项</span><span>已选 1 项</span>
+                    <span>48.2 KB → 9.8 KB（20%）</span>
+                    <div class="right"><span class="dot"></span>就绪</div>
+                </div>
+                <div class="winbottom"></div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>无侧边栏单窗口：主窗口即浏览器页；未打开压缩包时内容区切换为空状态（见第 3 屏）。</li>
+        <li><span class="tag">AppWindow.TitleBar</span> 自定义标题栏 + <span class="tag">MicaController</span> 背景；暗色随 <span class="tag">ElementTheme</span>。</li>
+        <li>列表 <span class="tag">ListView</span> + 虚拟化（大数据集换 <span class="tag">ItemsRepeater</span>）；列排序、<span class="tag">SelectionMode=Extended</span>。</li>
+        <li>面包屑 <span class="tag">BreadcrumbBar</span>；搜索 <span class="tag">AutoSuggestBox</span>。</li>
+        <li>工具栏 <span class="tag">CommandBar</span> DefaultLabelPosition=Right，溢出自动收纳；基准测试等低频工具放「⋯」溢出菜单；状态栏自绘 Grid。</li>
+        <li>原侧边栏的最近位置收进面包屑下拉（<span class="tag">BreadcrumbBar</span> 历史项）。</li>
+    </div>
+</section>
+
+<!-- ================= 2 主窗口 暗色 ================= -->
+<section id="s2">
+    <h2>主窗口 · 浏览器页（暗色）</h2>
+    <p class="desc">同一布局的暗色主题。暗色下 Mica 提供更明显的窗口底色层次。</p>
+    <div class="window theme-dark">
+        <div class="titlebar">
+            <div class="tb-title">
+                <svg class="ico-app" width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#4cc2ff"/><path d="M4 6.5h8M4 9.5h8M6 3.5v9M10 3.5v9" stroke="#001322" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <span>dataset.tar.zst &nbsp;·&nbsp; NanaZip</span>
+            </div>
+            <div class="tb-btn"><span class="i">&#xE713;</span></div>
+            <div class="caption">
+                <div class="cap"><span class="i">&#xE921;</span></div>
+                <div class="cap"><span class="i">&#xE923;</span></div>
+                <div class="cap close"><span class="i">&#xE8BB;</span></div>
+            </div>
+        </div>
+        <div class="body">
+            <div class="content" style="padding:4px 12px 0;">
+                <div class="crumbs">
+                    <div class="navbtn"><span class="i">&#xE72B;</span></div>
+                    <div class="navbtn"><span class="i">&#xE74A;</span></div>
+                    <div class="pathbox">
+                        <div class="crumb">dataset.tar.zst</div>
+                        <span class="crumb-chev">&#xE76C;</span>
+                        <div class="crumb cur">train</div>
+                    </div>
+                    <div class="search"><span class="i">&#xE721;</span>搜索</div>
+                </div>
+                <div class="cbar">
+                    <div class="cb primary"><span class="i">&#xE710;</span>添加</div>
+                    <div class="cb"><span class="i">&#xE838;</span>解压到</div>
+                    <div class="cb"><span class="i">&#xE73E;</span>测试</div>
+                    <div class="csep"></div>
+                    <div class="cb"><span class="i">&#xE8C8;</span>复制</div>
+                    <div class="cb"><span class="i">&#xE74D;</span>删除</div>
+                    <div class="right"></div>
+                    <div class="cb"><span class="i">&#xE8CB;</span>排序</div>
+                    <div class="cb"><span class="i">&#xE8A9;</span>视图</div>
+                </div>
+                <div class="flist">
+                    <div class="gridhead">
+                        <div>名称</div><div class="num">大小</div><div class="num">压缩后</div><div class="num">比率</div><div>修改时间</div><div>属性</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i">&#xE8B7;</span><span class="nm">images</span></div>
+                        <div class="num dim">52,340 项</div><div class="num dim">—</div><div class="num dim">—</div>
+                        <div class="dim">2026/12/01 08:00</div><div class="attr">D</div>
+                    </div>
+                    <div class="frow sel">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">labels.csv</span></div>
+                        <div class="num">112.6 MB</div><div class="num">18.4 MB</div><div class="num">16%</div>
+                        <div class="dim">2026/12/01 08:00</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">metadata.json</span></div>
+                        <div class="num">2.8 MB</div><div class="num">0.4 MB</div><div class="num">14%</div>
+                        <div class="dim">2026/11/29 19:22</div><div class="attr">A</div>
+                    </div>
+                    <div class="frow">
+                        <div class="fname"><span class="i file">&#xE8E5;</span><span class="nm">checksums.txt</span></div>
+                        <div class="num">1.9 MB</div><div class="num">0.5 MB</div><div class="num">26%</div>
+                        <div class="dim">2026/11/29 19:22</div><div class="attr">A</div>
+                    </div>
+                </div>
+                <div class="sbar">
+                    <span>共 52,343 项</span><span>已选 1 项</span>
+                    <span>112.6 MB → 18.4 MB（16%）</span>
+                    <div class="right"><span class="dot"></span>就绪</div>
+                </div>
+                <div class="winbottom"></div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>主题令牌全部收敛为 CSS 级变量 → XAML 里对应 <span class="tag">ThemeDictionaries</span>（Light / Dark 两套资源字典）。</li>
+        <li>暗色 Mica 用 <span class="tag">BackdropType.Mica</span>；HDR 关闭时为全窗口沉浸效果（沿用官方特性）。</li>
+    </div>
+</section>
+
+<!-- ================= 3 主页 ================= -->
+<section id="s3">
+    <h2>主页 = 浏览器空状态（未打开压缩包）</h2>
+    <p class="desc">去掉侧边栏后不再有独立主页：未打开压缩包时，浏览器内容区直接渲染快速动作与拖放入口；打开压缩包后即为第 1 屏的列表视图。</p>
+    <div class="window theme-light">
+        <div class="titlebar">
+            <div class="tb-title">
+                <svg class="ico-app" width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#005fb8"/><path d="M4 6.5h8M4 9.5h8M6 3.5v9M10 3.5v9" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <span>NanaZip</span>
+            </div>
+            <div class="caption">
+                <div class="cap"><span class="i">&#xE921;</span></div>
+                <div class="cap"><span class="i">&#xE922;</span></div>
+                <div class="cap close"><span class="i">&#xE8BB;</span></div>
+            </div>
+        </div>
+        <div class="body">
+            <div class="content" style="padding:8px 14px 14px; overflow:auto;">
+                <div class="home-grid">
+                    <div class="hcard">
+                        <div class="hi"><span class="i">&#xE710;</span></div>
+                        <div class="ht">新建压缩包</div>
+                        <div class="hd">选择文件或文件夹，创建 7z / zip / xz 等压缩包</div>
+                    </div>
+                    <div class="hcard">
+                        <div class="hi"><span class="i">&#xE8E5;</span></div>
+                        <div class="ht">打开压缩包</div>
+                        <div class="hd">浏览、解压或修改已有压缩包内容</div>
+                    </div>
+                    <div class="hcard">
+                        <div class="hi"><span class="i">&#xE9D9;</span></div>
+                        <div class="ht">哈希与基准</div>
+                        <div class="hd">计算文件哈希（MD5 / SHA-3 / SM3…）或跑压缩基准测试</div>
+                    </div>
+                </div>
+                <div class="dropzone">
+                    <span class="i">&#xE710;</span>
+                    拖放文件或文件夹到此处，直接开始压缩
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>空状态与列表态同页切换（一个 <span class="tag">ContentControl</span> 换 Content），不再有页面导航。</li>
+        <li>拖放用 <span class="tag">DragDrop</span>，压缩核心照常走 K7User。</li>
+    </div>
+</section>
+
+<!-- ================= 4 压缩对话框 ================= -->
+<section id="s4">
+    <h2>压缩对话框（独立窗口）</h2>
+    <p class="desc">从资源管理器"添加到压缩包…"或主页"新建压缩包"进入。每对话框一个 WinUI 3 窗口，不再受 ContentDialog 高度限制。</p>
+    <div class="stage">
+        <div class="dlg theme-light">
+            <div class="dlg-head">
+                <div class="t">创建压缩包</div>
+                <div class="s">3 个文件夹 · 12 个文件 · 共 2.4 GB</div>
+            </div>
+            <div class="dlg-body">
+                <div class="summary-row">
+                    <span class="i">&#xE8B7;</span>
+                    输出：D:\Backup\backup-2026.7z
+                    <span class="btn small" style="margin-left:auto;">浏览…</span>
+                </div>
+                <div class="field">
+                    <label>压缩包格式</label>
+                    <div class="segmented">
+                        <div class="seg on">7z</div>
+                        <div class="seg">zip</div>
+                        <div class="seg">xz</div>
+                        <div class="seg">wim</div>
+                        <div class="seg">tar</div>
+                    </div>
+                </div>
+                <div class="optrow">
+                    <span class="lbl">压缩级别</span>
+                    <div class="dropdown">标准<span class="i">&#xE70D;</span></div>
+                    <span class="hint">LZMA2 · 字典 64 MB · 线程 8</span>
+                </div>
+                <div class="expander">
+                    <div class="exp-head"><span class="i">&#xE70D;</span>高级参数</div>
+                    <div class="exp-body">
+                        <div class="field">
+                            <label>字典大小</label>
+                            <div class="slider"><div class="track"><div class="thumb"></div></div><span class="val">64 MB</span></div>
+                        </div>
+                        <div class="optrow" style="margin-top:10px;">
+                            <span class="lbl">固实压缩</span>
+                            <div class="sw on"></div>
+                            <span class="hint">同类型文件合并压缩，比率更高</span>
+                        </div>
+                        <div class="optrow" style="margin-top:10px;">
+                            <span class="lbl">分卷大小</span>
+                            <div class="dropdown">不分割<span class="i">&#xE70D;</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="expander">
+                    <div class="exp-head"><span class="i">&#xE76C;</span>加密</div>
+                </div>
+                <div class="infobar info">
+                    <span class="i">&#xE946;</span>
+                    7z 格式支持"加密文件名"，可同时隐藏目录结构。
+                </div>
+            </div>
+            <div class="dlg-foot">
+                <div class="btn">取消</div>
+                <div class="btn acc">创建压缩包</div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>格式 → 级别 → 参数的联动逻辑沿用现有 <span class="tag">CCompressDialog</span> 的属性表（代码不动，只换呈现）。</li>
+        <li>控件：<span class="tag">RadioButtons / ComboBox / NumberBox / ToggleSwitch / Expander / InfoBar</span>；分段选择用 CommunityToolkit <span class="tag">Segmented</span>。</li>
+    </div>
+</section>
+
+<!-- ================= 5 解压对话框 ================= -->
+<section id="s5">
+    <h2>解压对话框（独立窗口）</h2>
+    <p class="desc">保留"智能解压"卖点：有唯一根目录时直接解压，无根目录时建议新建文件夹。</p>
+    <div class="stage">
+        <div class="dlg theme-light">
+            <div class="dlg-head">
+                <div class="t">解压压缩包</div>
+                <div class="s">backup-2026.7z · 892 MB（原始 2.4 GB）· 1,247 项</div>
+            </div>
+            <div class="dlg-body">
+                <div class="field">
+                    <label>解压到</label>
+                    <div class="row">
+                        <div class="input"><span>D:\Extract\backup-2026\</span></div>
+                        <div class="btn">浏览…</div>
+                    </div>
+                    <div class="row" style="gap:18px; padding-top:2px;">
+                        <div class="radio on"><div class="rc"></div>解压到新文件夹</div>
+                        <div class="radio"><div class="rc"></div>解压到当前位置</div>
+                        <div class="radio"><div class="rc"></div>智能解压</div>
+                    </div>
+                </div>
+                <div class="optrow">
+                    <span class="lbl">覆盖策略</span>
+                    <div class="dropdown">解压前询问<span class="i">&#xE70D;</span></div>
+                    <span class="hint">可改：覆盖 / 跳过 / 自动重命名</span>
+                </div>
+                <div class="optrow">
+                    <span class="lbl">完成后</span>
+                    <div class="sw on"></div>
+                    <span class="lbl" style="width:auto;">解压后打开文件夹</span>
+                </div>
+                <div class="field">
+                    <label>密码（检测到加密压缩包）</label>
+                    <div class="input"><span class="i" style="color:var(--text3);">&#xE72E;</span>输入密码<span class="ph" style="margin-left:auto;">AES-256</span></div>
+                </div>
+            </div>
+            <div class="dlg-foot">
+                <div class="btn">取消</div>
+                <div class="btn acc">解压</div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>密码框仅在检测到加密数据流时出现；校验逻辑复用现有 <span class="tag">CExtractDialog</span> 回调。</li>
+        <li>智能解压判定（唯一根目录）维持现有实现，仅换交互外壳。</li>
+    </div>
+</section>
+
+<!-- ================= 6 进度窗口 ================= -->
+<section id="s6">
+    <h2>进度窗口（暗色示例）</h2>
+    <p class="desc">工作线程驱动、UI 线程呈现：进度、速度、暂停/取消。任务栏进度同步显示。</p>
+    <div class="stage">
+        <div class="dlg theme-dark" style="width:560px;">
+            <div class="dlg-head">
+                <div class="t">正在压缩</div>
+                <div class="s">backup-2026.7z · 已用 01:12 · 剩余约 00:47</div>
+            </div>
+            <div class="dlg-body">
+                <div class="pgs"><span style="width:62%;"></span></div>
+                <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text2);">
+                    <span>62%</span><span>1.51 GB / 2.4 GB</span>
+                </div>
+                <div class="summary-row" style="background:var(--card);">
+                    <span class="i file">&#xE8E5;</span>
+                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">当前文件：src\core\archive_writer.cpp</span>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <div class="summary-row" style="flex:1;"><span style="color:var(--text2); font-size:12px;">速度</span><b>24.3 MB/s</b></div>
+                    <div class="summary-row" style="flex:1;"><span style="color:var(--text2); font-size:12px;">处理器</span><b>38%</b></div>
+                    <div class="summary-row" style="flex:1;"><span style="color:var(--text2); font-size:12px;">内存</span><b>412 MB</b></div>
+                </div>
+            </div>
+            <div class="dlg-foot">
+                <div class="btn"><span class="i">&#xE769;</span>暂停</div>
+                <div class="btn"><span class="i">&#xE711;</span>取消</div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>线程模型：压缩线程照旧回调；UI 更新经 <span class="tag">DispatcherQueue.TryEnqueue</span> 投递（替代旧版每线程一个 XAML 岛）。</li>
+        <li>任务栏进度 <span class="tag">ITaskbarList3::SetProgressValue</span>（P/Invoke 原生调用）。</li>
+    </div>
+</section>
+
+<!-- ================= 7 设置 ================= -->
+<section id="s7">
+    <h2>设置页</h2>
+    <p class="desc">设置是独立窗口（入口：标题栏齿轮），不再占据主窗口导航位。文件关联与右键菜单注册是免安装形态的核心配置项。</p>
+    <div class="window theme-light">
+        <div class="titlebar">
+            <div class="tb-title">
+                <svg class="ico-app" width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#005fb8"/><path d="M4 6.5h8M4 9.5h8M6 3.5v9M10 3.5v9" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <span>设置 &nbsp;·&nbsp; NanaZip</span>
+            </div>
+            <div class="caption">
+                <div class="cap"><span class="i">&#xE921;</span></div>
+                <div class="cap"><span class="i">&#xE922;</span></div>
+                <div class="cap close"><span class="i">&#xE8BB;</span></div>
+            </div>
+        </div>
+        <div class="body">
+            <div class="content" style="padding:10px 16px 16px; overflow:auto;">
+                <div class="setgrid">
+                    <div class="setrow">
+                        <div class="sic"><span class="i">&#xE790;</span></div>
+                        <div class="st"><div class="a">主题</div><div class="b">浅色 / 深色 / 跟随系统</div></div>
+                        <div class="segmented"><div class="seg">浅色</div><div class="seg">深色</div><div class="seg on">跟随系统</div></div>
+                    </div>
+                    <div class="setrow">
+                        <div class="sic"><span class="i">&#xE771;</span></div>
+                        <div class="st"><div class="a">Mica 背景</div><div class="b">窗口云母材质，关闭后为纯色</div></div>
+                        <div class="sw on"></div>
+                    </div>
+                    <div class="setrow">
+                        <div class="sic"><span class="i">&#xE774;</span></div>
+                        <div class="st"><div class="a">语言</div><div class="b">80 种语言，跟随系统或手动指定</div></div>
+                        <div class="dropdown">自动（跟随系统）<span class="i">&#xE70D;</span></div>
+                    </div>
+                    <div class="setrow" style="align-items:flex-start;">
+                        <div class="sic"><span class="i">&#xE71B;</span></div>
+                        <div class="st" style="flex:1;">
+                            <div class="a">文件关联</div>
+                            <div class="b">点击标签切换注册状态，保存时写入注册表</div>
+                            <div class="assoc">
+                                <span class="chipx on">.7z</span><span class="chipx on">.zip</span>
+                                <span class="chipx on">.xz</span><span class="chipx on">.tar</span>
+                                <span class="chipx on">.gz</span><span class="chipx on">.zst</span>
+                                <span class="chipx">.wim</span><span class="chipx">.iso</span>
+                                <span class="chipx">.rar（仅解压）</span>
+                            </div>
+                            <div class="row" style="display:flex; gap:8px;">
+                                <div class="btn small"><span class="i">&#xE72C;</span>修复关联</div>
+                                <div class="btn small">注册全部</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setrow">
+                        <div class="sic"><span class="i">&#xE71B;</span></div>
+                        <div class="st"><div class="a">Win11 右键菜单</div><div class="b">稀疏包身份：已注册（NanaZip.Pkg）· 新式菜单已启用</div></div>
+                        <div class="sw on"></div>
+                    </div>
+                    <div class="setrow">
+                        <div class="sic"><span class="i">&#xE713;</span></div>
+                        <div class="st"><div class="a">压缩默认参数</div><div class="b">默认格式 7z · 默认级别 标准</div></div>
+                        <div class="btn small">调整</div>
+                    </div>
+                    <div class="expander">
+                        <div class="exp-head"><span class="i">&#xE76C;</span>高级</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li>入口：标题栏齿轮 → 打开独立 <span class="tag">Window</span>（AppWindow 标题栏同款样式）。</li>
+        <li><span class="tag">SettingsExpander</span>（CommunityToolkit.WinUI.Controls）布局。</li>
+        <li>关联/右键菜单注册走注册表 + 稀疏包身份；组策略（ADMX）继续可覆盖用户设置。</li>
+    </div>
+</section>
+
+<!-- ================= 8 右键菜单 ================= -->
+<section id="s8">
+    <h2>Win11 右键菜单融合（零改动保留）</h2>
+    <p class="desc">免安装 + 稀疏包身份下，现有 IExplorerCommand ShellExtension 照常出现在系统新式菜单顶层。菜单由系统渲染，样式与系统完全一致。</p>
+    <div class="deskbg">
+        <div class="menu theme-light">
+            <div class="mrow"><span class="mi">&#xE8E5;</span>打开</div>
+            <div class="mrow"><span class="mi">&#xE8B7;</span>使用 NanaZip 打开</div>
+            <div class="msep"></div>
+            <div class="mrow nz"><span class="mi">&#xE710;</span>NanaZip<span class="sub">&#xE76C;</span></div>
+            <div class="msep"></div>
+            <div class="mrow"><span class="mi">&#xE713;</span>属性</div>
+        </div>
+        <div class="mlink"></div>
+        <div class="menu theme-light" style="width:264px;">
+            <div class="mrow nz"><span class="mi">&#xE710;</span>添加到压缩包…</div>
+            <div class="mrow nz"><span class="mi">&#xE74E;</span>添加到 "backup-2026.7z"</div>
+            <div class="msep"></div>
+            <div class="mrow nz"><span class="mi">&#xE838;</span>解压到 "backup-2026\"</div>
+            <div class="mrow nz"><span class="mi">&#xE838;</span>解压到这里</div>
+            <div class="mrow nz"><span class="mi">&#xE73E;</span>测试压缩包</div>
+            <div class="msep"></div>
+            <div class="mrow nz"><span class="mi">&#xE9D9;</span>计算哈希值…</div>
+        </div>
+    </div>
+    <div class="notes">
+        <b>实现要点</b>
+        <li><b>ShellExtension 代码零改动</b>：现有 IExplorerCommand 实现直接随稀疏包注册（<span class="tag">windows.fileTypeAssociation / com2</span> 清单声明）。</li>
+        <li>免安装目录不移动：稀疏包登记"外部位置"，注册指向程序所在目录。</li>
+        <li>若用户拒绝稀疏包（或未注册成功），自动回退注册表经典菜单，功能不丢、样式退级。</li>
+    </div>
+</section>
+
+<!-- ================= 9 设计规范 ================= -->
+<section id="s9">
+    <h2>设计规范（Design Tokens）</h2>
+    <p class="desc">落地到 XAML 时对应 ThemeDictionaries 两套资源字典；所有颜色、字号、圆角仅从下表取值。</p>
+    <div class="tokens">
+        <div class="tok"><div class="sw2" style="background:#f3f3f3; border-bottom:1px solid #ddd;"></div><div class="lab"><b>Mica 底 · 亮</b>#F3F3F3（系统取样叠加）</div></div>
+        <div class="tok"><div class="sw2" style="background:#202020;"></div><div class="lab"><b>Mica 底 · 暗</b>#202020（系统取样叠加）</div></div>
+        <div class="tok"><div class="sw2" style="background:#005fb8;"></div><div class="lab"><b>强调色 · 亮</b>#005FB8（AccentLight）</div></div>
+        <div class="tok"><div class="sw2" style="background:#4cc2ff;"></div><div class="lab"><b>强调色 · 暗</b>#4CC2FF（AccentDark）</div></div>
+        <div class="tok"><div class="sw2" style="background:linear-gradient(90deg,#ffffff 50%,#2d2d2d 50%);"></div><div class="lab"><b>卡片层</b>亮 #FFFFFF / 暗 #2D2D2D，描边 7%~8% 透明度</div></div>
+        <div class="tok"><div class="sw2" style="background:linear-gradient(90deg,#c42b1c 50%,#0f7b0f 50%);"></div><div class="lab"><b>语义色</b>危险 #C42B1C / 成功 #0F7B0F</div></div>
+    </div>
+    <div class="ramp" style="margin-top:10px;">
+        <div class="rr"><span style="font-size:28px; font-weight:600;">Display 28</span><span class="spec">Segoe UI Variable Display · Semibold · 窗口大标题</span></div>
+        <div class="rr"><span style="font-size:20px; font-weight:600;">Title 20</span><span class="spec">对话框标题 · 页标题</span></div>
+        <div class="rr"><span style="font-size:14px;">Body 14 · 正文与列表行</span><span class="spec">Segoe UI Variable Text · Regular</span></div>
+        <div class="rr"><span style="font-size:12px; color:#666;">Caption 12 · 状态栏、辅助说明</span><span class="spec">数字一律 tabular-nums</span></div>
+        <div class="rr"><span style="font-size:13px;">密度：列表行 38px · 按钮 32px · 工具栏项 34px · 间距 4px 网格</span><span class="spec">圆角：控件 4px / 卡片与窗口 8px</span></div>
+        <div class="rr"><span style="font-size:13px;">图标：Segoe Fluent Icons · 16px</span><span class="spec">悬停 4%~9% 前景叠加 · 选中行 10% 强调色叠加</span></div>
+    </div>
+</section>
+
+<footer class="end">
+    实现栈：Windows App SDK 1.6+ · C++/WinRT · 80 种语言 resw 直接复用（x:Uid）· AutomationProperties 无障碍标注沿用现有写法。<br>
+    范围：仅 UI 层重建。NanaZip.Core / K7User / ShellExtension / 命令行接口零改动；免安装交付（单目录 + 稀疏包身份，保留 Win11 新式右键菜单）。
+</footer>
+
+</div>
+</body>
+</html>

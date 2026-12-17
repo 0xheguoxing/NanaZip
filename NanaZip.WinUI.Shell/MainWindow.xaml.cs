@@ -1,0 +1,604 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using NanaZip.WinUI.Shell.Interop;
+using NanaZip.WinUI.Shell.Identity;
+using System.IO;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.UI;
+
+namespace NanaZip.WinUI.Shell;
+
+/// <summary>
+/// Main window: single-page browser per the design mockup. No navigation view.
+/// </summary>
+public sealed partial class MainWindow : Window
+{
+    private string? _lastArchivePath;
+    private string _archivePath = string.Empty;
+    private IReadOnlyList<EngineLauncher.EntryInfo> _entries =
+        Array.Empty<EngineLauncher.EntryInfo>();
+    private List<EngineLauncher.EntryInfo> _visibleRows = new();
+    private string _currentFolder = string.Empty;
+    private readonly Stack<string> _backStack = new();
+
+    public MainWindow()
+    {
+        this.InitializeComponent();
+
+        // Mica backdrop + extended custom title bar.
+        this.SystemBackdrop = new MicaBackdrop();
+        this.ExtendsContentIntoTitleBar = true;
+        this.SetTitleBar(this.AppTitleBar);
+        this.Title = "NanaZip";
+
+        // Reuse the original NanaZip icons.
+        this.AppLogo.Source = new BitmapImage(new Uri(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "NanaZip.png")));
+
+        if (this.AppWindow is not null)
+        {
+            // Pin the caption buttons to the standard 32px height so they share
+            // the same geometry as the custom title bar row below.
+            this.AppWindow.TitleBar.PreferredHeightOption =
+                Microsoft.UI.Windowing.TitleBarHeightOption.Standard;
+            this.AppWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
+            this.AppWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+            this.AppWindow.SetIcon(Path.Combine(
+                AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 1200, Height = 800 });
+        }
+
+        if (this.Content is FrameworkElement root)
+        {
+            root.ActualThemeChanged += (sender, args) => this.UpdateCaptionButtonColors();
+        }
+
+        this.UpdateCaptionButtonColors();
+
+        this.Closed += this.OnClosed;
+    }
+
+    private async void OnClosed(object sender, WindowEventArgs args)
+    {
+        // Phase 0 convenience: try registering the sparse package identity on close
+        // so the Win11 modern context menu keeps working for unpackaged builds.
+        await SparsePackageRegistrar.TryRegisterAsync();
+    }
+
+    /// <summary>
+    /// Caption button glyphs follow the theme: near-black on light, near-white
+    /// on dark, with reduced alpha for the inactive state.
+    /// </summary>
+    private void UpdateCaptionButtonColors()
+    {
+        if (this.AppWindow is null)
+        {
+            return;
+        }
+
+        var isDark = (this.Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark;
+        this.AppWindow.TitleBar.ButtonForegroundColor = isDark
+            ? Color.FromArgb(230, 255, 255, 255)
+            : Color.FromArgb(230, 0, 0, 0);
+        this.AppWindow.TitleBar.ButtonInactiveForegroundColor = isDark
+            ? Color.FromArgb(153, 255, 255, 255)
+            : Color.FromArgb(153, 0, 0, 0);
+    }
+
+    private async void AboutButtonClick(object sender, RoutedEventArgs e)
+    {
+        new Dialogs.AboutWindow().Activate();
+    }
+
+    private void SettingsButtonClick(object sender, RoutedEventArgs e)
+    {
+        var settings = new Dialogs.SettingsWindow();
+        settings.ThemeChangeRequested += theme => this.DispatcherQueue.TryEnqueue(
+            () => this.ApplyTheme(theme));
+        settings.MicaChangeRequested += enabled => this.DispatcherQueue.TryEnqueue(
+            () => this.SetMica(enabled));
+        settings.RegisterSparseRequested += () => this.DispatcherQueue.TryEnqueue(
+            async () => settings.SetSparseStatus(await SparsePackageRegistrar.TryRegisterAsync()));
+        settings.Activate();
+    }
+
+    private void ApplyTheme(ElementTheme theme)
+    {
+        if (this.Content is FrameworkElement root)
+        {
+            root.RequestedTheme = theme;
+        }
+    }
+
+    private void SetMica(bool enabled)
+    {
+        this.SystemBackdrop = enabled ? new MicaBackdrop() : null;
+    }
+
+    private void CopyPathClick(object sender, RoutedEventArgs e)
+    {
+        if (this._lastArchivePath is null)
+        {
+            this.SetStatus("尚无可复制的路径，先执行一次压缩冒烟。");
+            return;
+        }
+
+        new Dialogs.CopyPathWindow(this._lastArchivePath).Activate();
+    }
+
+    private void NewArchiveClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Dialogs.CompressDialogWindow(
+            new[] { EngineLauncher.EnsureSamples() },
+            EngineLauncher.DefaultCompressOutput);
+        dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
+            () => this.RunCompression(request));
+        dialog.Activate();
+    }
+
+    private async void RunCompression(Dialogs.CompressRequest request)
+    {
+        try
+        {
+            await this.RunCompressionCoreAsync(request);
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"压缩出错：{ex.Message}");
+        }
+    }
+
+    private async Task RunCompressionCoreAsync(Dialogs.CompressRequest request)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎，无法压缩。");
+            return;
+        }
+
+        EngineLauncher.EnsureSamples();
+        var cts = new CancellationTokenSource();
+        var progressWindow = new Dialogs.ProgressWindow(cts);
+        progressWindow.SetTitle("正在压缩");
+        progressWindow.Activate();
+        var args = EngineOperations.BuildCompressArgs(
+            request.ArchivePath,
+            request.Inputs,
+            request.Format,
+            request.Level,
+            request.Password,
+            request.EncryptNames);
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            args,
+            Path.GetDirectoryName(request.ArchivePath) ?? ".",
+            progressWindow.SetProgress,
+            null,
+            cts.Token);
+        progressWindow.Close();
+
+        if (operation.Cancelled)
+        {
+            this.SetStatus("压缩已取消。");
+            return;
+        }
+
+        if (!operation.Ok)
+        {
+            this.SetStatus($"压缩失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        this._lastArchivePath = request.ArchivePath;
+        var size = File.Exists(request.ArchivePath)
+            ? new FileInfo(request.ArchivePath).Length
+            : 0;
+        this.SetStatus($"压缩完成：{request.ArchivePath}（{size} 字节）");
+        new Dialogs.InfoWindow(request.ArchivePath, size, 0).Activate();
+    }
+
+    private void ExtractToClick(object sender, RoutedEventArgs e)
+    {
+        if (this._lastArchivePath is null)
+        {
+            this.SetStatus("尚无已打开的压缩包：先点「打开压缩包」执行一次冒烟。");
+            return;
+        }
+
+        var dialog = new Dialogs.ExtractDialogWindow(this._lastArchivePath);
+        dialog.ExtractRequested += request => this.DispatcherQueue.TryEnqueue(
+            () => this.RunExtraction(request));
+        dialog.Activate();
+    }
+
+    private async void RunExtraction(Dialogs.ExtractRequest request)
+    {
+        try
+        {
+            await this.RunExtractionCoreAsync(request);
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"解压出错：{ex.Message}");
+        }
+    }
+
+    private async Task RunExtractionCoreAsync(Dialogs.ExtractRequest request)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎，无法解压。");
+            return;
+        }
+
+        Directory.CreateDirectory(request.OutputDirectory);
+        var cts = new CancellationTokenSource();
+        var progressWindow = new Dialogs.ProgressWindow(cts);
+        progressWindow.SetTitle("正在解压");
+        progressWindow.Activate();
+        var args = EngineOperations.BuildExtractArgs(
+            request.ArchivePath, request.OutputDirectory, request.Password, request.OverwriteSwitch);
+        var operation = await EngineOperations.RunAsync(
+            engine, args, request.OutputDirectory, progressWindow.SetProgress, null, cts.Token);
+        progressWindow.Close();
+
+        if (operation.Cancelled)
+        {
+            this.SetStatus("解压已取消。");
+            return;
+        }
+
+        if (!operation.Ok && operation.NeedsPassword)
+        {
+            this.SetStatus("需要密码。");
+            var password = await Dialogs.PasswordDialogWindow.PromptAsync();
+            if (string.IsNullOrEmpty(password))
+            {
+                this.SetStatus("未提供密码，已取消解压。");
+                return;
+            }
+
+            cts = new CancellationTokenSource();
+            progressWindow = new Dialogs.ProgressWindow(cts);
+            progressWindow.SetTitle("正在解压");
+            progressWindow.Activate();
+            args = EngineOperations.BuildExtractArgs(
+                request.ArchivePath, request.OutputDirectory, password, request.OverwriteSwitch);
+            operation = await EngineOperations.RunAsync(
+                engine, args, request.OutputDirectory, progressWindow.SetProgress, null, cts.Token);
+            progressWindow.Close();
+            if (operation.Cancelled)
+            {
+                this.SetStatus("解压已取消。");
+                return;
+            }
+        }
+
+        if (!operation.Ok)
+        {
+            this.SetStatus($"解压失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        this.SetStatus($"解压完成：{request.OutputDirectory}");
+        new Dialogs.CopyPathWindow(request.OutputDirectory).Activate();
+    }
+
+    private async void OpenArchiveClick(object sender, RoutedEventArgs e)
+    {
+        await this.RunSmokeAsync();
+    }
+
+    private async void DropZoneDragOver(object sender, DragEventArgs e)
+    {
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        await Task.CompletedTask;
+    }
+
+    private async void DropZoneDrop(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            if (items.Count > 0)
+            {
+                await this.RunSmokeAsync(items.Select(i => i.Path).ToArray());
+            }
+        }
+    }
+
+    private async void AddButtonClick(object sender, RoutedEventArgs e)
+    {
+        this.NewArchiveClick(sender, e);
+    }
+
+    /// <summary>Runs the smoke flow automatically after launch (--demo mode).</summary>
+    public async void RunDemoOnLaunch()
+    {
+        await Task.Delay(800);
+        await this.RunSmokeAsync();
+    }
+
+    private async Task RunSmokeAsync(string[]? inputs = null)
+    {
+        var cts = new CancellationTokenSource();
+        var progressWindow = new Dialogs.ProgressWindow(cts);
+        progressWindow.Activate();
+
+        var result = await EngineLauncher.CompressSmokeAsync(
+            inputs,
+            status => this.DispatcherQueue.TryEnqueue(() => this.SetStatus(status)),
+            percent => progressWindow.SetProgress(percent),
+            cts.Token);
+
+        progressWindow.Close();
+
+        if (!result.Success)
+        {
+            this.SetStatus(result.Summary);
+            return;
+        }
+
+        this._lastArchivePath = result.ArchivePath;
+        this.ShowList(result);
+        new Dialogs.InfoWindow(result.ArchivePath, result.SizeBytes, result.Entries.Count).Activate();
+    }
+
+    private void ShowList(EngineLauncher.SmokeResult result)
+    {
+        this._archivePath = result.ArchivePath;
+        this._entries = result.Entries;
+        this._currentFolder = string.Empty;
+        this._backStack.Clear();
+        this.EmptyState.Visibility = Visibility.Collapsed;
+        this.ArchiveList.Visibility = Visibility.Visible;
+        this.RefreshRows();
+    }
+
+    /// <summary>Rebuilds rows for the current folder and syncs chrome state.</summary>
+    private void RefreshRows()
+    {
+        this._visibleRows = ArchiveNavigation.ChildrenOf(
+            this._entries, this._currentFolder).ToList();
+        this.FileList.Items.Clear();
+        foreach (var row in this._visibleRows)
+        {
+            this.FileList.Items.Add(this.BuildRow(row));
+        }
+
+        var location = this._archivePath
+            + (this._currentFolder.Length == 0
+                ? string.Empty
+                : "\\" + this._currentFolder.Replace('/', '\\'));
+        this.AddressBox.Text = location;
+        this.UpButton.IsEnabled = this._currentFolder.Length > 0;
+        this.BackButton.IsEnabled = this._backStack.Count > 0;
+        this.SetStatus($"共 {this._visibleRows.Count} 项 · 当前位置：{location}");
+    }
+
+    private void BackButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (this._backStack.Count == 0)
+        {
+            return;
+        }
+
+        this._currentFolder = this._backStack.Pop();
+        this.RefreshRows();
+    }
+
+    private void UpButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (this._currentFolder.Length == 0)
+        {
+            return;
+        }
+
+        this._backStack.Push(this._currentFolder);
+        this._currentFolder = ArchiveNavigation.Ascend(this._currentFolder)
+            ?? string.Empty;
+        this.RefreshRows();
+    }
+
+    private async void FileListDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        try
+        {
+            await this.HandleFileListDoubleTappedAsync();
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"操作失败：{ex.Message}");
+        }
+    }
+
+    private async Task HandleFileListDoubleTappedAsync()
+    {
+        var index = this.FileList.SelectedIndex;
+        if (index < 0 || index >= this._visibleRows.Count)
+        {
+            return;
+        }
+
+        var row = this._visibleRows[index];
+        if (row.IsFolder)
+        {
+            this._backStack.Push(this._currentFolder);
+            this._currentFolder = ArchiveNavigation.Descend(
+                this._currentFolder, row.DisplayName);
+            this.RefreshRows();
+            return;
+        }
+
+        // 阶段 4: 双击文件 → 提取到临时目录 → 文本预览
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎，无法预览。");
+            return;
+        }
+
+        this.SetStatus($"正在提取 {row.DisplayName}…");
+        var tempDir = Path.Combine(Path.GetTempPath(), "NanaZipShellPreview");
+        Directory.CreateDirectory(tempDir);
+
+        string? password = null;
+        if (row.IsEncrypted)
+        {
+            password = await Dialogs.PasswordDialogWindow.PromptAsync();
+            if (string.IsNullOrEmpty(password))
+            {
+                this.SetStatus("未提供密码，已取消预览。");
+                return;
+            }
+        }
+
+        var args = EngineOperations.BuildExtractFileArgs(
+            this._archivePath, tempDir, row.Name, password);
+        var operation = await EngineOperations.RunAsync(
+            engine, args, tempDir, null, null, CancellationToken.None);
+        if (!operation.Ok)
+        {
+            this.SetStatus(operation.NeedsPassword
+                ? "密码不正确，预览失败。"
+                : $"提取失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        var extracted = Path.Combine(tempDir, row.Name.Replace('/', '\\'));
+        if (!File.Exists(extracted))
+        {
+            this.SetStatus("提取后未找到文件（可能为不支持的条目）。");
+            return;
+        }
+
+        var content = File.ReadAllText(extracted).TrimEnd();
+        if (content.Length > 40_000)
+        {
+            content = content[..40_000] + "\r\n…（已截断）";
+        }
+
+        this.SetStatus($"预览：{row.DisplayName}");
+        new Dialogs.PreviewWindow(row.DisplayName, content).Activate();
+    }
+
+    /// <summary>
+    /// Builds one grid row (name + size/packed/ratio/modified/attr columns)
+    /// aligned with the header column widths.
+    /// </summary>
+    private FrameworkElement BuildRow(EngineLauncher.EntryInfo entry)
+    {
+        static TextBlock Cell(string text, double fontSize, bool rightAlign, Brush? foreground)
+        {
+            var textBlock = new TextBlock
+            {
+                Text = text,
+                FontSize = fontSize,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = rightAlign
+                    ? HorizontalAlignment.Right
+                    : HorizontalAlignment.Left,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            if (foreground is not null)
+            {
+                textBlock.Foreground = foreground;
+            }
+
+            return textBlock;
+        }
+
+        Brush? secondary = Application.Current.Resources.TryGetValue(
+            "TextFillColorSecondaryBrush", out var secondaryValue)
+            ? secondaryValue as Brush
+            : null;
+        var accentBrush = Application.Current.Resources.TryGetValue(
+            "SystemAccentColor", out var accentValue)
+            ? new SolidColorBrush((Color)accentValue)
+            : null;
+
+        var namePanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var icon = new FontIcon
+        {
+            Glyph = entry.IsFolder ? "\uE8B7" : "\uE8E5",
+            FontSize = 14,
+        };
+        if (entry.IsFolder && accentBrush is not null)
+        {
+            icon.Foreground = accentBrush;
+        }
+        else if (!entry.IsFolder && secondary is not null)
+        {
+            icon.Foreground = secondary;
+        }
+
+        namePanel.Children.Add(icon);
+        namePanel.Children.Add(new TextBlock
+        {
+            Text = entry.DisplayName,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+
+        var grid = new Grid { Height = 34 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+
+        Grid.SetColumn(namePanel, 0);
+        grid.Children.Add(namePanel);
+
+        var sizeCell = Cell(entry.SizeText, 13, true, secondary);
+        Grid.SetColumn(sizeCell, 1);
+        grid.Children.Add(sizeCell);
+
+        var packedCell = Cell(entry.PackedText, 13, true, secondary);
+        Grid.SetColumn(packedCell, 2);
+        grid.Children.Add(packedCell);
+
+        var ratioCell = Cell(entry.RatioText, 13, true, secondary);
+        Grid.SetColumn(ratioCell, 3);
+        grid.Children.Add(ratioCell);
+
+        var modifiedCell = Cell(entry.ModifiedText, 13, false, secondary);
+        Grid.SetColumn(modifiedCell, 4);
+        grid.Children.Add(modifiedCell);
+
+        var attrCell = Cell(entry.Attributes, 12, false, secondary);
+        Grid.SetColumn(attrCell, 5);
+        grid.Children.Add(attrCell);
+
+        grid.Padding = new Thickness(14, 0, 14, 0);
+
+        Brush? divider = Application.Current.Resources.TryGetValue(
+            "DividerStrokeColorDefaultBrush", out var dividerValue)
+            ? dividerValue as Brush
+            : null;
+        return new Border
+        {
+            Child = grid,
+            BorderBrush = divider,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+        };
+    }
+
+    private void SetStatus(string text)
+    {
+        this.StatusLeft.Text = text;
+    }
+}

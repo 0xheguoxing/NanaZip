@@ -1,0 +1,31 @@
+<Window
+    x:Class="NanaZip.WinUI.Shell.Dialogs.AboutWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Padding="24,20,24,20" Spacing="10" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Image
+                x:Name="Logo"
+                Width="40"
+                Height="40" />
+            <TextBlock
+                Text="NanaZip"
+                FontSize="24"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock
+            x:Name="VersionText"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock
+            Text="基于 7-Zip 的开源压缩工具。本窗口属于 WinUI 3 重构壳（阶段 1 演示）。"
+            TextWrapping="Wrap"
+            FontSize="13" />
+        <TextBlock Text="许可证：MIT License" FontSize="13" />
+        <HyperlinkButton
+            Content="GitHub 仓库（M2Team/NanaZip）"
+            NavigateUri="https://github.com/M2Team/NanaZip" />
+        <Button Content="关闭" Click="CloseClick" HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>

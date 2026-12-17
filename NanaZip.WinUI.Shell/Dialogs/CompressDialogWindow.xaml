@@ -1,0 +1,53 @@
+<Window
+    x:Class="NanaZip.WinUI.Shell.Dialogs.CompressDialogWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Padding="24,20,24,20" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="新建压缩包" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock
+            x:Name="InputsText"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            TextTrimming="CharacterEllipsis" />
+        <TextBox
+            x:Name="OutputBox"
+            Header="输出路径"
+            AutomationProperties.Name="输出路径"
+            MinWidth="420" />
+        <ComboBox
+            x:Name="FormatCombo"
+            Header="压缩格式"
+            AutomationProperties.Name="压缩格式"
+            MinWidth="200"
+            SelectedIndex="0">
+            <ComboBoxItem Content="7z" />
+            <ComboBoxItem Content="zip" />
+            <ComboBoxItem Content="xz" />
+            <ComboBoxItem Content="wim" />
+            <ComboBoxItem Content="tar" />
+        </ComboBox>
+        <ComboBox
+            x:Name="LevelCombo"
+            Header="压缩级别"
+            AutomationProperties.Name="压缩级别"
+            MinWidth="200"
+            SelectedIndex="2">
+            <ComboBoxItem Content="存储（最快）" />
+            <ComboBoxItem Content="快速" />
+            <ComboBoxItem Content="标准" />
+            <ComboBoxItem Content="较好" />
+            <ComboBoxItem Content="极限（最慢）" />
+        </ComboBox>
+        <PasswordBox
+            x:Name="PasswordInput"
+            Header="密码（可选）"
+            MinWidth="200" />
+        <CheckBox
+            x:Name="EncryptNamesCheck"
+            Content="加密文件名（仅 7z）" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
+            <Button Content="取消" Click="CancelClick" />
+            <Button Content="开始压缩" Style="{ThemeResource AccentButtonStyle}" Click="CompressClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

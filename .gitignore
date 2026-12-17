@@ -413,3 +413,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# WinUI3 shell UI test results
+NanaZip.WinUI.Shell/UiTestResults/
