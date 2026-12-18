@@ -71,4 +71,33 @@
   <data name="CommonClose.Content" xml:space="preserve"><value>关闭</value></data>
   <data name="CommonCancel.Content" xml:space="preserve"><value>取消</value></data>
   <data name="CommonConfirm.Content" xml:space="preserve"><value>确认</value></data>
+  <data name="AboutAppName.Text" xml:space="preserve"><value>NanaZip</value></data>
+  <data name="CopyPathTitle.Text" xml:space="preserve"><value>复制路径</value></data>
+  <data name="PasswordTitle.Text" xml:space="preserve"><value>需要密码</value></data>
+  <data name="PasswordHint.Text" xml:space="preserve"><value>该压缩包已加密，请输入密码后重试。</value></data>
+  <data name="PasswordBox.Header" xml:space="preserve"><value>密码</value></data>
+  <data name="ProgressTitle.Text" xml:space="preserve"><value>正在处理</value></data>
+  <data name="ProgressPreparing.Text" xml:space="preserve"><value>准备中…</value></data>
+  <data name="LevelStore.Content" xml:space="preserve"><value>存储（最快）</value></data>
+  <data name="LevelFast.Content" xml:space="preserve"><value>快速</value></data>
+  <data name="LevelNormal.Content" xml:space="preserve"><value>标准</value></data>
+  <data name="LevelBetter.Content" xml:space="preserve"><value>较好</value></data>
+  <data name="LevelUltra.Content" xml:space="preserve"><value>极限（最慢）</value></data>
+  <data name="OverwriteReplace.Content" xml:space="preserve"><value>覆盖已有文件</value></data>
+  <data name="OverwriteSkip.Content" xml:space="preserve"><value>跳过已有文件</value></data>
+  <data name="OverwriteRename.Content" xml:space="preserve"><value>自动重命名</value></data>
+  <data name="SortByName.Text" xml:space="preserve"><value>名称</value></data>
+  <data name="SortBySize.Text" xml:space="preserve"><value>大小</value></data>
+  <data name="SortByPacked.Text" xml:space="preserve"><value>压缩后</value></data>
+  <data name="SortByRatio.Text" xml:space="preserve"><value>比率</value></data>
+  <data name="SortByModified.Text" xml:space="preserve"><value>修改时间</value></data>
+  <data name="SortAscending.Text" xml:space="preserve"><value>升序</value></data>
+  <data name="SortDescending.Text" xml:space="preserve"><value>降序</value></data>
+  <data name="ViewDetails.Text" xml:space="preserve"><value>详细信息</value></data>
+  <data name="ViewCompact.Text" xml:space="preserve"><value>精简列表</value></data>
+  <data name="MoreRefresh.Text" xml:space="preserve"><value>刷新</value></data>
+  <data name="MoreSelectAll.Text" xml:space="preserve"><value>全选</value></data>
+  <data name="MoreReveal.Text" xml:space="preserve"><value>在资源管理器中显示</value></data>
+  <data name="MoreAbout.Text" xml:space="preserve"><value>关于</value></data>
+  <data name="MoreSettings.Text" xml:space="preserve"><value>设置</value></data>
 </root>

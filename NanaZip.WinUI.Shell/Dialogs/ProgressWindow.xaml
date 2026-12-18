@@ -13,6 +13,7 @@
         <TextBlock
             Grid.Row="0"
             x:Name="TitleText"
+            x:Uid="ProgressTitle"
             Text="正在处理"
             FontSize="18"
             FontWeight="SemiBold" />
@@ -36,6 +37,7 @@
             <TextBlock
                 Grid.Column="0"
                 x:Name="StatusText"
+                x:Uid="ProgressPreparing"
                 Text="准备中…"
                 FontSize="12"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"

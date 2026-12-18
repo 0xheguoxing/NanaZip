@@ -71,4 +71,33 @@
   <data name="CommonClose.Content" xml:space="preserve"><value>Close</value></data>
   <data name="CommonCancel.Content" xml:space="preserve"><value>Cancel</value></data>
   <data name="CommonConfirm.Content" xml:space="preserve"><value>Confirm</value></data>
+  <data name="AboutAppName.Text" xml:space="preserve"><value>NanaZip</value></data>
+  <data name="CopyPathTitle.Text" xml:space="preserve"><value>Copy Path</value></data>
+  <data name="PasswordTitle.Text" xml:space="preserve"><value>Password required</value></data>
+  <data name="PasswordHint.Text" xml:space="preserve"><value>This archive is encrypted. Enter the password to continue.</value></data>
+  <data name="PasswordBox.Header" xml:space="preserve"><value>Password</value></data>
+  <data name="ProgressTitle.Text" xml:space="preserve"><value>Working</value></data>
+  <data name="ProgressPreparing.Text" xml:space="preserve"><value>Preparing…</value></data>
+  <data name="LevelStore.Content" xml:space="preserve"><value>Store (fastest)</value></data>
+  <data name="LevelFast.Content" xml:space="preserve"><value>Fast</value></data>
+  <data name="LevelNormal.Content" xml:space="preserve"><value>Normal</value></data>
+  <data name="LevelBetter.Content" xml:space="preserve"><value>Better</value></data>
+  <data name="LevelUltra.Content" xml:space="preserve"><value>Ultra (slowest)</value></data>
+  <data name="OverwriteReplace.Content" xml:space="preserve"><value>Replace existing files</value></data>
+  <data name="OverwriteSkip.Content" xml:space="preserve"><value>Skip existing files</value></data>
+  <data name="OverwriteRename.Content" xml:space="preserve"><value>Auto rename</value></data>
+  <data name="SortByName.Text" xml:space="preserve"><value>Name</value></data>
+  <data name="SortBySize.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="SortByPacked.Text" xml:space="preserve"><value>Packed</value></data>
+  <data name="SortByRatio.Text" xml:space="preserve"><value>Ratio</value></data>
+  <data name="SortByModified.Text" xml:space="preserve"><value>Modified</value></data>
+  <data name="SortAscending.Text" xml:space="preserve"><value>Ascending</value></data>
+  <data name="SortDescending.Text" xml:space="preserve"><value>Descending</value></data>
+  <data name="ViewDetails.Text" xml:space="preserve"><value>Details</value></data>
+  <data name="ViewCompact.Text" xml:space="preserve"><value>Compact list</value></data>
+  <data name="MoreRefresh.Text" xml:space="preserve"><value>Refresh</value></data>
+  <data name="MoreSelectAll.Text" xml:space="preserve"><value>Select all</value></data>
+  <data name="MoreReveal.Text" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="MoreAbout.Text" xml:space="preserve"><value>About</value></data>
+  <data name="MoreSettings.Text" xml:space="preserve"><value>Settings</value></data>
 </root>

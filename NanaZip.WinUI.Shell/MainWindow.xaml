@@ -210,27 +210,102 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 </CommandBar>
+                    <!-- Right side chrome: sort / view / more (pure display controls) -->
                     <StackPanel
                         Grid.Column="1"
                         Orientation="Horizontal"
                         Spacing="4"
                         VerticalAlignment="Center"
                         Margin="0,0,8,0">
-                <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8CB;" FontSize="14" />
-                        <TextBlock x:Uid="CmdSort" Text="排序" />
-                    </StackPanel>
-                </Button>
-                <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8A9;" FontSize="14" />
-                        <TextBlock x:Uid="CmdView" Text="视图" />
-                    </StackPanel>
-                </Button>
-                <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
-                    <FontIcon Glyph="&#xE712;" FontSize="14" />
-                </Button>
+                        <Button
+                            x:Name="SortButton"
+                            Background="{ThemeResource NzChromeButtonBrush}"
+                            BorderThickness="0"
+                            CornerRadius="4"
+                            Padding="8"
+                            AutomationProperties.Name="排序"
+                            ToolTipService.ToolTip="排序方式">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8CB;" FontSize="14" />
+                                <TextBlock x:Uid="CmdSort" Text="排序" />
+                                <FontIcon
+                                    x:Name="SortDirectionIcon"
+                                    Glyph="&#xE74A;"
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem x:Uid="SortByName" Text="名称" Tag="0" Click="SortItemClick" />
+                                    <MenuFlyoutItem x:Uid="SortBySize" Text="大小" Tag="1" Click="SortItemClick" />
+                                    <MenuFlyoutItem x:Uid="SortByPacked" Text="压缩后" Tag="2" Click="SortItemClick" />
+                                    <MenuFlyoutItem x:Uid="SortByRatio" Text="比率" Tag="3" Click="SortItemClick" />
+                                    <MenuFlyoutItem x:Uid="SortByModified" Text="修改时间" Tag="4" Click="SortItemClick" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Uid="SortAscending" Text="升序" Tag="asc" Click="SortDirectionClick" />
+                                    <MenuFlyoutItem x:Uid="SortDescending" Text="降序" Tag="desc" Click="SortDirectionClick" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button
+                            x:Name="ViewButton"
+                            Background="{ThemeResource NzChromeButtonBrush}"
+                            BorderThickness="0"
+                            CornerRadius="4"
+                            Padding="8"
+                            AutomationProperties.Name="视图"
+                            ToolTipService.ToolTip="视图模式">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8A9;" FontSize="14" />
+                                <TextBlock x:Uid="CmdView" Text="视图" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem x:Uid="ViewDetails" Text="详细信息" Tag="details" Click="ViewModeClick" />
+                                    <MenuFlyoutItem x:Uid="ViewCompact" Text="精简列表" Tag="compact" Click="ViewModeClick" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button
+                            x:Name="MoreButton"
+                            Background="{ThemeResource NzChromeButtonBrush}"
+                            BorderThickness="0"
+                            CornerRadius="4"
+                            Padding="8"
+                            AutomationProperties.Name="更多"
+                            ToolTipService.ToolTip="更多操作">
+                            <FontIcon Glyph="&#xE712;" FontSize="14" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem x:Uid="MoreRefresh" Text="刷新" Click="RefreshClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE72C;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="MoreSelectAll" Text="全选" Click="SelectAllClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8B3;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="MoreReveal" Text="在资源管理器中显示" Click="RevealClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE838;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Uid="MoreAbout" Text="关于" Click="AboutButtonClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE946;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="MoreSettings" Text="设置" Click="SettingsButtonClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE713;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -398,21 +473,21 @@
                             BorderBrush="{ThemeResource NzSurfaceStrokeBrush}"
                             BorderThickness="0,0,0,1"
                             CornerRadius="8,8,0,0"
-                            Padding="12,0">
+                            Padding="14,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="90" />
-                                <ColumnDefinition Width="90" />
-                                <ColumnDefinition Width="56" />
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition x:Name="ColSizeDef" Width="90" />
+                                <ColumnDefinition x:Name="ColPackedDef" Width="90" />
+                                <ColumnDefinition x:Name="ColRatioDef" Width="56" />
+                                <ColumnDefinition x:Name="ColModifiedDef" Width="140" />
+                                <ColumnDefinition x:Name="ColAttrDef" Width="40" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" x:Uid="ColName" Text="名称" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" x:Uid="ColSize" Text="大小" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="2" x:Uid="ColPacked" Text="压缩后" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="3" x:Uid="ColRatio" Text="比率" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="4" x:Uid="ColModified" Text="修改时间" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="5" x:Uid="ColAttr" Text="属性" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ColSizeHeader" Grid.Column="1" x:Uid="ColSize" Text="大小" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,12,0" />
+                            <TextBlock x:Name="ColPackedHeader" Grid.Column="2" x:Uid="ColPacked" Text="压缩后" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,12,0" />
+                            <TextBlock x:Name="ColRatioHeader" Grid.Column="3" x:Uid="ColRatio" Text="比率" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,12,0" />
+                            <TextBlock x:Name="ColModifiedHeader" Grid.Column="4" x:Uid="ColModified" Text="修改时间" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,12,0" />
+                            <TextBlock x:Name="ColAttrHeader" Grid.Column="5" x:Uid="ColAttr" Text="属性" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
                         </Grid>
                         <ListView
                             x:Name="FileList"
@@ -420,9 +495,21 @@
                             SelectionMode="Extended"
                             AutomationProperties.Name="文件列表"
                             DoubleTapped="FileListDoubleTapped"
+                            SelectionChanged="FileListSelectionChanged"
                             Background="Transparent"
                             BorderThickness="0"
-                            CornerRadius="0,0,8,8" />
+                            Padding="0"
+                            ItemContainerTransitions="{x:Null}"
+                            CornerRadius="0,0,8,8">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="MinHeight" Value="34" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                        </ListView>
                     </Grid>
                 </Border>
             </Grid>
@@ -455,10 +542,11 @@
                     Spacing="6"
                     VerticalAlignment="Center">
                     <Ellipse Width="6" Height="6" Fill="#0F7B0F" />
-                <TextBlock
-                    Grid.Column="1"
-                    x:Uid="ReadyText"
-                    Text="就绪" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock
+                        x:Name="StatusRight"
+                        Text="就绪"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Grid>
         </Border>

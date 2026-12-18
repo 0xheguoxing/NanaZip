@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -28,6 +29,9 @@ public sealed partial class MainWindow : Window
     private bool _micaEnabled = true;
     private bool _browseMode;
     private string _fsFolder = string.Empty;
+    private int _sortColumn;
+    private bool _sortDescending;
+    private bool _compactView;
 
     public MainWindow()
     {
@@ -972,11 +976,7 @@ public sealed partial class MainWindow : Window
     private void RefreshFsRows()
     {
         this._visibleRows = FileSystemListing.Children(this._fsFolder).ToList();
-        this.FileList.Items.Clear();
-        foreach (var row in this._visibleRows)
-        {
-            this.FileList.Items.Add(this.BuildRow(row));
-        }
+        this.RenderRows();
 
         var location = this._fsFolder.Length == 0
             ? "此电脑"
@@ -992,11 +992,7 @@ public sealed partial class MainWindow : Window
     {
         this._visibleRows = ArchiveNavigation.ChildrenOf(
             this._entries, this._currentFolder).ToList();
-        this.FileList.Items.Clear();
-        foreach (var row in this._visibleRows)
-        {
-            this.FileList.Items.Add(this.BuildRow(row));
-        }
+        this.RenderRows();
 
         var location = this._archivePath
             + (this._currentFolder.Length == 0
@@ -1006,6 +1002,206 @@ public sealed partial class MainWindow : Window
         this.UpButton.IsEnabled = this._currentFolder.Length > 0;
         this.BackButton.IsEnabled = this._backStack.Count > 0;
         this.SetStatus($"共 {this._visibleRows.Count} 项 · 当前位置：{location}");
+    }
+
+    /// <summary>
+    /// Sorts the current rows and pushes them into the list. Purely presentational:
+    /// the row list order is the only thing that changes, indexes stay in sync.
+    /// </summary>
+    private void RenderRows()
+    {
+        this.SortRows();
+        this.FileList.Items.Clear();
+        foreach (var row in this._visibleRows)
+        {
+            this.FileList.Items.Add(this.BuildRow(row));
+        }
+
+        this.UpdateStatusRight();
+    }
+
+    /// <summary>Applies the sort column/direction chosen in the command bar.</summary>
+    private void SortRows()
+    {
+        if (this._visibleRows.Count < 2)
+        {
+            return;
+        }
+
+        var direction = this._sortDescending ? -1 : 1;
+        var comparer = Comparer<EngineLauncher.EntryInfo>.Create((left, right) =>
+        {
+            var result = this._sortColumn switch
+            {
+                1 => left.Size.CompareTo(right.Size),
+                2 => left.PackedSize.CompareTo(right.PackedSize),
+                3 => Ratio(left).CompareTo(Ratio(right)),
+                4 => string.Compare(
+                    left.Modified, right.Modified, StringComparison.OrdinalIgnoreCase),
+                _ => string.Compare(
+                    left.DisplayName, right.DisplayName, StringComparison.OrdinalIgnoreCase),
+            };
+
+            // 同值时按名称收敛，避免顺序抖动
+            if (result == 0 && this._sortColumn != 0)
+            {
+                result = string.Compare(
+                    left.DisplayName, right.DisplayName, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return result * direction;
+        });
+
+        // 文件夹始终排在文件前面（与经典版一致）
+        this._visibleRows = this._visibleRows
+            .OrderBy(entry => entry.IsFolder ? 0 : 1)
+            .ThenBy(entry => entry, comparer)
+            .ToList();
+
+        static double Ratio(EngineLauncher.EntryInfo entry) =>
+            entry.Size == 0 ? 0 : entry.PackedSize * 100.0 / entry.Size;
+    }
+
+    private void SortItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string tag } || !int.TryParse(tag, out var column))
+        {
+            return;
+        }
+
+        if (column == this._sortColumn)
+        {
+            this._sortDescending = !this._sortDescending;
+        }
+        else
+        {
+            this._sortColumn = column;
+            // 名称默认升序，其余列（大小/时间等）默认降序
+            this._sortDescending = column != 0;
+        }
+
+        this.UpdateSortIndicator();
+        this.RefreshCurrentView();
+    }
+
+    private void SortDirectionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string tag })
+        {
+            return;
+        }
+
+        this._sortDescending = tag == "desc";
+        this.UpdateSortIndicator();
+        this.RefreshCurrentView();
+    }
+
+    private void UpdateSortIndicator() =>
+        this.SortDirectionIcon.Glyph = this._sortDescending ? "\uE70D" : "\uE70E";
+
+    /// <summary>Switches between the detailed columns and the compact list.</summary>
+    private void ViewModeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string tag })
+        {
+            return;
+        }
+
+        this._compactView = tag == "compact";
+        this.ApplyViewMode();
+        this.RefreshCurrentView();
+    }
+
+    private void ApplyViewMode()
+    {
+        var details = !this._compactView;
+        var visibility = details ? Visibility.Visible : Visibility.Collapsed;
+        this.ColSizeHeader.Visibility = visibility;
+        this.ColPackedHeader.Visibility = visibility;
+        this.ColRatioHeader.Visibility = visibility;
+        this.ColModifiedHeader.Visibility = visibility;
+        this.ColAttrHeader.Visibility = visibility;
+
+        this.ColSizeDef.Width = new GridLength(details ? 90 : 0);
+        this.ColPackedDef.Width = new GridLength(details ? 90 : 0);
+        this.ColRatioDef.Width = new GridLength(details ? 56 : 0);
+        this.ColModifiedDef.Width = new GridLength(details ? 140 : 0);
+        this.ColAttrDef.Width = new GridLength(details ? 40 : 0);
+    }
+
+    /// <summary>Re-renders whatever the list currently shows (archive or folder).</summary>
+    private void RefreshCurrentView()
+    {
+        if (this.ArchiveList.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        if (this._browseMode)
+        {
+            this.RefreshFsRows();
+        }
+        else
+        {
+            this.RefreshRows();
+        }
+    }
+
+    private void RefreshClick(object sender, RoutedEventArgs e)
+    {
+        if (this._browseMode || this.ArchiveList.Visibility == Visibility.Visible)
+        {
+            this.RefreshCurrentView();
+            this.SetStatus("已刷新。");
+        }
+    }
+
+    private void SelectAllClick(object sender, RoutedEventArgs e)
+    {
+        if (this.FileList.Items.Count > 0)
+        {
+            this.FileList.SelectAll();
+        }
+    }
+
+    /// <summary>Reveals the current location in File Explorer (display only).</summary>
+    private void RevealClick(object sender, RoutedEventArgs e)
+    {
+        var path = this._browseMode
+            ? this._fsFolder.Replace('/', '\\')
+            : this._archivePath;
+        if (string.IsNullOrEmpty(path))
+        {
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(path))
+            {
+                System.Diagnostics.Process.Start(
+                    "explorer.exe", $"/select,\"{path}\"");
+            }
+            else if (Directory.Exists(path))
+            {
+                System.Diagnostics.Process.Start("explorer.exe", $"\"{path}\"");
+            }
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"无法打开资源管理器：{ex.Message}");
+        }
+    }
+
+    private void FileListSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        this.UpdateStatusRight();
+
+    private void UpdateStatusRight()
+    {
+        var selected = this.FileList.SelectedItems.Count;
+        this.StatusRight.Text = selected > 0
+            ? $"已选 {selected} / {this._visibleRows.Count} 项"
+            : $"{this._visibleRows.Count} 项";
     }
 
     private void BackButtonClick(object sender, RoutedEventArgs e)
@@ -1036,7 +1232,8 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await this.HandleFileListDoubleTappedAsync();
+            // 优先按双击到的行定位，避免依赖"先选中再双击"的顺序
+            await this.HandleFileListDoubleTappedAsync(IndexFromSource(e.OriginalSource));
         }
         catch (Exception ex)
         {
@@ -1044,9 +1241,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task HandleFileListDoubleTappedAsync()
+    /// <summary>Maps a visual element inside a row back to its row index.</summary>
+    private int IndexFromSource(object? source)
     {
-        var index = this.FileList.SelectedIndex;
+        var element = source as DependencyObject;
+        while (element is not null)
+        {
+            if (element is FrameworkElement { Tag: EngineLauncher.EntryInfo entry })
+            {
+                return this._visibleRows.IndexOf(entry);
+            }
+
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return this.FileList.SelectedIndex;
+    }
+
+    private async Task HandleFileListDoubleTappedAsync(int index)
+    {
         if (index < 0 || index >= this._visibleRows.Count)
         {
             return;
@@ -1134,12 +1347,19 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private FrameworkElement BuildRow(EngineLauncher.EntryInfo entry)
     {
-        static TextBlock Cell(string text, double fontSize, bool rightAlign, Brush? foreground)
+        static TextBlock Cell(
+            string text,
+            double fontSize,
+            bool rightAlign,
+            Brush? foreground,
+            double leftMargin = 0,
+            double rightMargin = 0)
         {
             var textBlock = new TextBlock
             {
                 Text = text,
                 FontSize = fontSize,
+                Margin = new Thickness(leftMargin, 0, rightMargin, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = rightAlign
                     ? HorizontalAlignment.Right
@@ -1194,34 +1414,42 @@ public sealed partial class MainWindow : Window
 
         var grid = new Grid { Height = 34 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+
+        // 精简视图下详细列宽归零，只留名称列
+        var detailWidths = this._compactView
+            ? new double[] { 0, 0, 0, 0, 0 }
+            : new double[] { 90, 90, 56, 140, 40 };
+        foreach (var width in detailWidths)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        }
 
         Grid.SetColumn(namePanel, 0);
         grid.Children.Add(namePanel);
 
-        var sizeCell = Cell(entry.SizeText, 13, true, secondary);
-        Grid.SetColumn(sizeCell, 1);
-        grid.Children.Add(sizeCell);
+        if (!this._compactView)
+        {
+            // 右侧留白，避免相邻两列在视觉上粘在一起
+            var sizeCell = Cell(entry.SizeText, 13, true, secondary, rightMargin: 12);
+            Grid.SetColumn(sizeCell, 1);
+            grid.Children.Add(sizeCell);
 
-        var packedCell = Cell(entry.PackedText, 13, true, secondary);
-        Grid.SetColumn(packedCell, 2);
-        grid.Children.Add(packedCell);
+            var packedCell = Cell(entry.PackedText, 13, true, secondary, rightMargin: 12);
+            Grid.SetColumn(packedCell, 2);
+            grid.Children.Add(packedCell);
 
-        var ratioCell = Cell(entry.RatioText, 13, true, secondary);
-        Grid.SetColumn(ratioCell, 3);
-        grid.Children.Add(ratioCell);
+            var ratioCell = Cell(entry.RatioText, 13, true, secondary, rightMargin: 12);
+            Grid.SetColumn(ratioCell, 3);
+            grid.Children.Add(ratioCell);
 
-        var modifiedCell = Cell(entry.ModifiedText, 13, false, secondary);
-        Grid.SetColumn(modifiedCell, 4);
-        grid.Children.Add(modifiedCell);
+            var modifiedCell = Cell(entry.ModifiedText, 13, false, secondary, 12, 12);
+            Grid.SetColumn(modifiedCell, 4);
+            grid.Children.Add(modifiedCell);
 
-        var attrCell = Cell(entry.Attributes, 12, false, secondary);
-        Grid.SetColumn(attrCell, 5);
-        grid.Children.Add(attrCell);
+            var attrCell = Cell(entry.Attributes, 12, false, secondary, 12);
+            Grid.SetColumn(attrCell, 5);
+            grid.Children.Add(attrCell);
+        }
 
         grid.Padding = new Thickness(14, 0, 14, 0);
 
@@ -1229,13 +1457,19 @@ public sealed partial class MainWindow : Window
             "DividerStrokeColorDefaultBrush", out var dividerValue)
             ? dividerValue as Brush
             : null;
-        return new Border
+        var row = new Border
         {
             Child = grid,
             Tag = entry,
+            // 透明背景让整行可命中：否则只有文字区域能点/双击
+            Background = new SolidColorBrush(Colors.Transparent),
             BorderBrush = divider,
             BorderThickness = new Thickness(0, 0, 0, 1),
         };
+
+        // 行级无障碍名称，读屏与自动化测试都靠它识别行
+        AutomationProperties.SetName(row, entry.DisplayName);
+        return row;
     }
 
     private void SetStatus(string text)

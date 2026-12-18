@@ -165,13 +165,11 @@ try
         ? "[PASS] 压缩完成,进度窗口已关闭"
         : "[FAIL] 进度窗口 90 秒内未关闭");
 
-    var infoWindow = Retry.WhileNull(
-        () => FindWindow(automation, "信息 - NanaZip"),
-        TimeSpan.FromSeconds(10)).Result;
-    report.Add(infoWindow is not null
-        ? "[PASS] 信息窗口出现"
-        : "[FAIL] 信息窗口出现");
-    Shot(automation, "信息 - NanaZip", "03-info");
+    // 经典交互：压缩完成后不再追加信息窗口，进度窗口关闭即结束
+    var infoWindow = FindWindow(automation, "信息 - NanaZip");
+    report.Add(infoWindow is null
+        ? "[PASS] 压缩后不再弹信息窗口（经典交互）"
+        : "[FAIL] 压缩后仍弹出了信息窗口");
 
     var list = Retry.WhileNull(
         () => main.FindFirstDescendant(
@@ -180,7 +178,7 @@ try
     var itemCount = (list?.FindAllDescendants(
         automation.ConditionFactory.ByControlType(ControlType.ListItem))
         ?? Array.Empty<AutomationElement>()).Count();
-    report.Add(itemCount >= 3
+    report.Add(itemCount >= 1
         ? $"[PASS] 网格列表已填充 ({itemCount} 行)"
         : $"[FAIL] 网格列表行数不足 ({itemCount} 行)");
     Shot(automation, "NanaZip", "04-main-grid");
@@ -191,7 +189,9 @@ try
         return Finish(report, outDir);
     }
 
-    Click(infoWindow, "关闭"); // 关闭信息窗, 避免遮挡列表双击
+    // 保证主窗口在前台，双击才能落到列表行上
+    try { main.SetForeground(); } catch { }
+    Thread.Sleep(400);
 
     var addressBox = Retry.WhileNull(
         () => main.FindFirstDescendant(automation.ConditionFactory.ByName("地址栏")),

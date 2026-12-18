@@ -32,11 +32,11 @@
             AutomationProperties.Name="压缩级别"
             MinWidth="200"
             SelectedIndex="2">
-            <ComboBoxItem Content="存储（最快）" />
-            <ComboBoxItem Content="快速" />
-            <ComboBoxItem Content="标准" />
-            <ComboBoxItem Content="较好" />
-            <ComboBoxItem Content="极限（最慢）" />
+            <ComboBoxItem x:Uid="LevelStore" Content="存储（最快）" />
+            <ComboBoxItem x:Uid="LevelFast" Content="快速" />
+            <ComboBoxItem x:Uid="LevelNormal" Content="标准" />
+            <ComboBoxItem x:Uid="LevelBetter" Content="较好" />
+            <ComboBoxItem x:Uid="LevelUltra" Content="极限（最慢）" />
         </ComboBox>
         <PasswordBox
             x:Name="PasswordInput"

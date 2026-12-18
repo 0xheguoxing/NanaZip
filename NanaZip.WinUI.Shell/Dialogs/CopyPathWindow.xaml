@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Padding="24,20,24,20" Spacing="10" VerticalAlignment="Center">
         <TextBlock
-            x:Uid="CopyTitle"
+            x:Uid="CopyPathTitle"
             Text="复制路径"
             FontSize="18"
             FontWeight="SemiBold" />

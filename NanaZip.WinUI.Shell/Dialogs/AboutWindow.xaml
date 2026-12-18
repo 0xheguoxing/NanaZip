@@ -9,6 +9,7 @@
                 Width="40"
                 Height="40" />
             <TextBlock
+                x:Uid="AboutAppName"
                 Text="NanaZip"
                 FontSize="24"
                 FontWeight="SemiBold"

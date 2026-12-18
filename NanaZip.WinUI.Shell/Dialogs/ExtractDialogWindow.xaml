@@ -21,9 +21,9 @@
             AutomationProperties.Name="覆盖策略"
             MinWidth="200"
             SelectedIndex="0">
-            <ComboBoxItem Content="覆盖已有文件" />
-            <ComboBoxItem Content="跳过已有文件" />
-            <ComboBoxItem Content="自动重命名" />
+            <ComboBoxItem x:Uid="OverwriteReplace" Content="覆盖已有文件" />
+            <ComboBoxItem x:Uid="OverwriteSkip" Content="跳过已有文件" />
+            <ComboBoxItem x:Uid="OverwriteRename" Content="自动重命名" />
         </ComboBox>
         <PasswordBox
             x:Name="PasswordInput"
