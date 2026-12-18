@@ -23,11 +23,16 @@
                 IsOn="True"
                 Toggled="MicaToggleToggled" />
             <TextBlock Text="系统集成" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" />
-            <InfoBar
-                IsOpen="True"
-                IsClosable="False"
-                Severity="Informational"
-                Message="文件关联与右键菜单注册在阶段 4 接入注册表流程。" />
+            <TextBlock
+                x:Name="AssocStatusText"
+                Text="文件关联与右键菜单：尚未注册（写入 HKCU，无需管理员）。"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+            <Button
+                x:Name="AssocButton"
+                Content="注册文件关联与右键菜单"
+                Click="AssocClick" />
             <TextBlock
                 x:Name="SparseStatusText"
                 Text="稀疏包身份：未验证（点击右侧按钮注册）"

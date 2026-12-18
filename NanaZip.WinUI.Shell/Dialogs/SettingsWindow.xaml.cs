@@ -22,6 +22,9 @@ public sealed partial class SettingsWindow : Window
     /// <summary>Raised when the user requests sparse package registration.</summary>
     public event Action? RegisterSparseRequested;
 
+    /// <summary>Raised when the user requests file-association registration.</summary>
+    public event Action? RegisterAssociationsRequested;
+
     public SettingsWindow()
     {
         this.InitializeComponent();
@@ -78,6 +81,22 @@ public sealed partial class SettingsWindow : Window
             this.SparseStatusText.Text = status;
             this.RegisterButton.IsEnabled = true;
         });
+    }
+
+    /// <summary>Pushes the association registration result back into the UI.</summary>
+    public void SetAssociationsStatus(string status)
+    {
+        this.DispatcherQueue.TryEnqueue(() =>
+        {
+            this.AssocStatusText.Text = status;
+            this.AssocButton.IsEnabled = true;
+        });
+    }
+
+    private void AssocClick(object sender, RoutedEventArgs e)
+    {
+        this.AssocButton.IsEnabled = false;
+        this.RegisterAssociationsRequested?.Invoke();
     }
 
     private void CloseClick(object sender, RoutedEventArgs e)

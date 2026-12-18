@@ -93,6 +93,51 @@ public sealed partial class MainWindow : Window
             : Color.FromArgb(153, 0, 0, 0);
     }
 
+    /// <summary>Opens an archive (or browses a folder) from a command-line path.</summary>
+    public async Task OpenPathAsync(string path)
+    {
+        try
+        {
+            var engine = EngineLauncher.FindEngine();
+            if (engine is null)
+            {
+                this.SetStatus("未找到引擎，无法打开。");
+                return;
+            }
+
+            if (File.Exists(path))
+            {
+                this.SetStatus($"正在打开 {path}…");
+                var entries = EngineLauncher.ListArchiveEntries(engine, path);
+                var size = new FileInfo(path).Length;
+                this.ShowList(new EngineLauncher.SmokeResult(
+                    true,
+                    $"已打开：{path}（{entries.Count} 项）",
+                    path,
+                    size,
+                    entries));
+                return;
+            }
+
+            if (Directory.Exists(path))
+            {
+                this._browseMode = true;
+                this._fsFolder = path.Replace('\\', '/');
+                this._backStack.Clear();
+                this.EmptyState.Visibility = Visibility.Collapsed;
+                this.ArchiveList.Visibility = Visibility.Visible;
+                this.RefreshFsRows();
+                return;
+            }
+
+            this.SetStatus($"路径不存在：{path}");
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"打开失败：{ex.Message}");
+        }
+    }
+
     private async void AboutButtonClick(object sender, RoutedEventArgs e)
     {
         new Dialogs.AboutWindow().Activate();
@@ -115,6 +160,8 @@ public sealed partial class MainWindow : Window
             });
         settings.RegisterSparseRequested += () => this.DispatcherQueue.TryEnqueue(
             async () => settings.SetSparseStatus(await SparsePackageRegistrar.TryRegisterAsync()));
+        settings.RegisterAssociationsRequested += () => this.DispatcherQueue.TryEnqueue(
+            () => settings.SetAssociationsStatus(ShellRegistration.RegisterAll()));
         settings.Activate();
     }
 

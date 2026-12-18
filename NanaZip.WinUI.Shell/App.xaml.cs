@@ -27,10 +27,19 @@ public partial class App : Application
             return;
         }
 
+        // 位置参数（非 -- 开头）= 要打开的压缩包或文件夹路径
+        var positional = commandLine.Skip(1)
+            .Where(arg => !arg.StartsWith("--", StringComparison.Ordinal))
+            .ToList();
+
         this._window = new MainWindow();
         this._window.Activate();
 
-        if (commandLine.Contains("--demo"))
+        if (positional.Count > 0)
+        {
+            _ = this._window.OpenPathAsync(positional[0]);
+        }
+        else if (commandLine.Contains("--demo"))
         {
             this._window.RunDemoOnLaunch();
         }
