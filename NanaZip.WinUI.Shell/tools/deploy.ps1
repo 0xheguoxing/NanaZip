@@ -41,21 +41,9 @@ if ($Destination -eq "")
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 Copy-Item (Join-Path $shellDir "*") $Destination -Recurse -Force
 
-$engineFiles = @(
-    "NanaZip.Universal.Console.exe",
-    "NanaZip.Codecs.dll",
-    "NanaZip.ZS.Codecs.dll",
-    "K7Base.dll",
-    "NanaZip.Core.dll"
-)
-foreach ($file in $engineFiles)
-{
-    $source = Join-Path $engineDir $file
-    if (Test-Path $source)
-    {
-        Copy-Item $source $Destination -Force
-    }
-}
+# 原生引擎运行时（GUI 引擎、控制台、编解码器、K7 运行库）
+Get-ChildItem $engineDir -Include "*.exe", "*.dll", "*.xbf" -Recurse -Depth 0 |
+    Copy-Item -Destination $Destination -Force
 
 Write-Host "DEPLOY_OK: $Destination"
 Write-Host ("files: " + (Get-ChildItem $Destination -File).Count)
