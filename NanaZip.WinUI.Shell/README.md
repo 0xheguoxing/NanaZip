@@ -119,3 +119,20 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
 而普通 MSIX（App Installer 更新）正常 —— 说明是 msixvc 暂存会话卡死，
 重启系统（或管理员重启 GamingServices）后即可恢复。
 没有包身份时右键菜单仍走 `Interop\ShellRegistration.cs` 注册的 HKCU 经典菜单项。
+### 2026-12-18 起可用的注册方式（签名 + 机器级信任）
+
+本机 Insider 28000 上松散清单 API（`AddPackageByUriAsync`）返回 `0x80070057`，
+已不可用；改用**自签名 .msix + ExternalLocation**：
+
+1. 一次性（管理员）把开发证书导入机器存储：
+   ```
+   certutil -addstore TrustedPeople "NanaZip.WinUI.Shell\tools\NanaZipDev.cer"
+   ```
+   部署服务以 SYSTEM 身份校验签名，只信任 `LocalMachine` 存储，用户级的无效。
+2. 跑 `tools\fix-menu.ps1`：attempt 1 会失败（API 坏），attempt 2 会用
+   `register-sparse-signed.ps1` 打包 → 签名 → `Add-AppxPackage -Path <msix> -ExternalLocation <应用目录>`。
+3. 成功后 `Get-AppxPackage NanaZip.Pkg` 的 `InstallLocation` 指向
+   `C:\Program Files\WindowsApps\NanaZip.Pkg_...`，但那只是 **5 KB 的清单存根**
+   （AppxManifest/BlockMap/Signature），可执行文件仍在原目录（外部位置），
+   实测以包身份启动时进程路径仍是 `D:\...\NanaZip.exe`。
+4. 重启一次资源管理器，Win11 右键菜单即出现带图标的 NanaZip 分组。
