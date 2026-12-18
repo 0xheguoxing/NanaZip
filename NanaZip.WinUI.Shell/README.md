@@ -44,6 +44,24 @@ dotnet build -c Release -m:4
 - 不实现真列表虚拟化与列排序（阶段 3）。
 - 稀疏包注册需在真实桌面会话运行时验证；自动化环境只验证代码路径。
 
+## Msixvc 组件说明（Insider build 28000 环境限制）
+
+MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
+（.msixvc）。本机 Insider 部署栈在暂存稀疏包时要求"Msixvc 支持服务"，
+缺失时报错："打开 Msixvc 程序包失败。请检查是否安装了 Msixvc 支持服务。"
+
+安装途径（任选其一）：
+
+1. Microsoft Store 安装「游戏服务」（Gaming Services）：
+   ```powershell
+   start ms-windows-store://pdp/?ProductId=9MWPM2CNI089
+   ```
+2. 安装 Microsoft GDK（含 MSIXVC 支持组件）。
+3. 最稳妥：在零售版 Win11 23H2/24H2 上验证（标准部署栈无此要求）。
+
+装好后重跑：`tools\register-sparse.ps1 <app-folder>`，或在应用里点
+标题栏齿轮 → 「注册稀疏包身份」。
+
 ## 阶段 0 验证结果（2026-12-17）
 
 | 验证项 | 结果 |

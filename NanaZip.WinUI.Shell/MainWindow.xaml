@@ -98,6 +98,7 @@
                         IsDynamicOverflowEnabled="True">
                 <AppBarButton
                     x:Name="BackButton"
+                    x:Uid="NavBack"
                     Label="后退"
                     IsEnabled="False"
                     Click="BackButtonClick"
@@ -108,6 +109,7 @@
                 </AppBarButton>
                 <AppBarButton
                     x:Name="UpButton"
+                    x:Uid="NavUp"
                     Label="上级"
                     IsEnabled="False"
                     Click="UpButtonClick"
@@ -119,6 +121,7 @@
                 <AppBarSeparator />
                 <AppBarButton
                     x:Name="AddButton"
+                    x:Uid="CmdAdd"
                     Label="添加"
                     Click="AddButtonClick"
                     AutomationProperties.Name="添加">
@@ -128,6 +131,7 @@
                 </AppBarButton>
                 <AppBarButton
                     x:Name="ExtractToButton"
+                    x:Uid="CmdExtractTo"
                     Label="解压到"
                     Click="ExtractToClick"
                     AutomationProperties.Name="解压到">
@@ -137,6 +141,7 @@
                 </AppBarButton>
                 <AppBarButton
                     x:Name="TestButton"
+                    x:Uid="CmdTest"
                     Label="测试"
                     Click="TestClick"
                     AutomationProperties.Name="测试">
@@ -147,6 +152,7 @@
                 <AppBarSeparator />
                 <AppBarButton
                     x:Name="CopyButton"
+                    x:Uid="CmdCopy"
                     Label="复制"
                     Click="CopyPathClick"
                     AutomationProperties.Name="复制路径">
@@ -163,6 +169,7 @@
                 </AppBarButton>
                 <AppBarButton
                     x:Name="DeleteButton"
+                    x:Uid="CmdDelete"
                     Label="删除"
                     Click="DeleteClick"
                     AutomationProperties.Name="删除">
@@ -182,6 +189,7 @@
                 <AppBarSeparator />
                 <AppBarButton
                     x:Name="InfoButton"
+                    x:Uid="CmdInfo"
                     Label="信息"
                     Click="InfoClick"
                     AutomationProperties.Name="信息">
@@ -191,6 +199,7 @@
                 </AppBarButton>
                 <AppBarButton
                     x:Name="HashButton"
+                    x:Uid="CmdHash"
                     Label="哈希"
                     Click="HashClick"
                     AutomationProperties.Name="哈希">
@@ -208,13 +217,13 @@
                 <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8CB;" FontSize="14" />
-                        <TextBlock Text="排序" />
+                        <TextBlock x:Uid="CmdSort" Text="排序" />
                     </StackPanel>
                 </Button>
                 <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8A9;" FontSize="14" />
-                        <TextBlock Text="视图" />
+                        <TextBlock x:Uid="CmdView" Text="视图" />
                     </StackPanel>
                 </Button>
                 <Button Background="{ThemeResource NzChromeButtonBrush}" BorderThickness="0" CornerRadius="4" Padding="8" IsEnabled="False">
@@ -228,6 +237,7 @@
         <!-- ============ Address bar (floating, below the command bar) ============ -->
         <TextBox
             x:Name="AddressBox"
+            x:Uid="AddressBox"
             Grid.Row="2"
             Height="32"
             Margin="12,1,12,1"
@@ -266,7 +276,7 @@
                     AutomationProperties.Name="浏览此电脑">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8B7;" FontSize="14" />
-                        <TextBlock Text="浏览此电脑（文件系统）" />
+                        <TextBlock x:Uid="BtnBrowseFilesystem" Text="浏览此电脑（文件系统）" />
                     </StackPanel>
                 </Button>
                     <Grid Grid.Row="0">
@@ -295,8 +305,9 @@
                             AutomationProperties.Name="新建压缩包">
                             <StackPanel Spacing="8">
                                 <FontIcon Glyph="&#xE710;" FontSize="20" Foreground="{ThemeResource SystemAccentColor}" />
-                                <TextBlock Text="新建压缩包" FontWeight="SemiBold" />
+                                <TextBlock x:Uid="CardNewTitle" Text="新建压缩包" FontWeight="SemiBold" />
                                 <TextBlock
+                                    x:Uid="CardNewDesc"
                                     Text="选择文件或文件夹，创建 7z / zip / xz 等压缩包"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -311,8 +322,9 @@
                             AutomationProperties.Name="打开压缩包（冒烟演示）">
                             <StackPanel Spacing="8">
                                 <FontIcon Glyph="&#xE8E5;" FontSize="20" Foreground="{ThemeResource SystemAccentColor}" />
-                                <TextBlock Text="打开压缩包" FontWeight="SemiBold" />
+                                <TextBlock x:Uid="CardOpenTitle" Text="打开压缩包" FontWeight="SemiBold" />
                                 <TextBlock
+                                    x:Uid="CardOpenDesc"
                                     Text="浏览、解压或修改已有压缩包内容"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -326,8 +338,9 @@
                             IsEnabled="False">
                             <StackPanel Spacing="8">
                                 <FontIcon Glyph="&#xE9D9;" FontSize="20" Foreground="{ThemeResource SystemAccentColor}" />
-                                <TextBlock Text="哈希与基准" FontWeight="SemiBold" />
+                                <TextBlock x:Uid="CardHashTitle" Text="哈希与基准" FontWeight="SemiBold" />
                                 <TextBlock
+                                    x:Uid="CardHashDesc"
                                     Text="计算文件哈希（MD5 / SHA-3 / SM3…）或跑压缩基准测试"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -354,6 +367,7 @@
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 HorizontalAlignment="Center" />
                             <TextBlock
+                                x:Uid="DropzoneHint"
                                 Text="拖放文件或文件夹到此处，直接开始压缩"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -391,12 +405,12 @@
                                 <ColumnDefinition Width="140" />
                                 <ColumnDefinition Width="40" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="名称" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="大小" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="2" Text="压缩后" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="3" Text="比率" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
-                            <TextBlock Grid.Column="4" Text="修改时间" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="5" Text="属性" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" x:Uid="ColName" Text="名称" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" x:Uid="ColSize" Text="大小" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Column="2" x:Uid="ColPacked" Text="压缩后" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Column="3" x:Uid="ColRatio" Text="比率" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Column="4" x:Uid="ColModified" Text="修改时间" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="5" x:Uid="ColAttr" Text="属性" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                         <ListView
                             x:Name="FileList"
@@ -439,7 +453,10 @@
                     Spacing="6"
                     VerticalAlignment="Center">
                     <Ellipse Width="6" Height="6" Fill="#0F7B0F" />
-                    <TextBlock Text="就绪" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock
+                    Grid.Column="1"
+                    x:Uid="ReadyText"
+                    Text="就绪" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Grid>
         </Border>

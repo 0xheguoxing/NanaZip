@@ -29,6 +29,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PRIResource Include="Strings\**\*.resw" />
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- UI 自动化测试工程独立编译，不并入壳工程 -->
         <Compile Remove="UiTest\**" />
         <None Remove="UiTest\**" />

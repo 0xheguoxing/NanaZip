@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="NavBack.Label" xml:space="preserve"><value>Back</value></data>
+  <data name="NavUp.Label" xml:space="preserve"><value>Up</value></data>
+  <data name="CmdAdd.Label" xml:space="preserve"><value>Add</value></data>
+  <data name="CmdExtractTo.Label" xml:space="preserve"><value>Extract to</value></data>
+  <data name="CmdTest.Label" xml:space="preserve"><value>Test</value></data>
+  <data name="CmdCopy.Label" xml:space="preserve"><value>Copy</value></data>
+  <data name="CmdMove.Label" xml:space="preserve"><value>Move</value></data>
+  <data name="CmdDelete.Label" xml:space="preserve"><value>Delete</value></data>
+  <data name="CmdRename.Label" xml:space="preserve"><value>Rename</value></data>
+  <data name="CmdInfo.Label" xml:space="preserve"><value>Info</value></data>
+  <data name="CmdHash.Label" xml:space="preserve"><value>Hash</value></data>
+  <data name="CmdSort.Text" xml:space="preserve"><value>Sort</value></data>
+  <data name="CmdView.Text" xml:space="preserve"><value>View</value></data>
+  <data name="CardNewTitle.Text" xml:space="preserve"><value>Create archive</value></data>
+  <data name="CardNewDesc.Text" xml:space="preserve"><value>Pick files or folders to create 7z / zip / xz archives</value></data>
+  <data name="CardOpenTitle.Text" xml:space="preserve"><value>Open archive</value></data>
+  <data name="CardOpenDesc.Text" xml:space="preserve"><value>Browse, extract or modify existing archives</value></data>
+  <data name="CardHashTitle.Text" xml:space="preserve"><value>Hash &amp; benchmark</value></data>
+  <data name="CardHashDesc.Text" xml:space="preserve"><value>Compute file hashes (MD5 / SHA-3 / SM3…) or run the benchmark</value></data>
+  <data name="BtnBrowseFilesystem.Text" xml:space="preserve"><value>Browse this PC (file system)</value></data>
+  <data name="DropzoneHint.Text" xml:space="preserve"><value>Drop files or folders here to compress them</value></data>
+  <data name="ColName.Text" xml:space="preserve"><value>Name</value></data>
+  <data name="ColSize.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="ColPacked.Text" xml:space="preserve"><value>Packed</value></data>
+  <data name="ColRatio.Text" xml:space="preserve"><value>Ratio</value></data>
+  <data name="ColModified.Text" xml:space="preserve"><value>Modified</value></data>
+  <data name="ColAttr.Text" xml:space="preserve"><value>Attr</value></data>
+  <data name="ReadyText.Text" xml:space="preserve"><value>Ready</value></data>
+  <data name="AddressBox.PlaceholderText" xml:space="preserve"><value>This PC</value></data>
+</root>

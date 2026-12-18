@@ -14,17 +14,37 @@
             FontWeight="SemiBold"
             TextTrimming="CharacterEllipsis" />
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-            <TextBox
-                x:Name="ContentBox"
-                IsReadOnly="True"
-                TextWrapping="NoWrap"
-                AcceptsReturn="True"
-                FontFamily="Consolas"
-                FontSize="12"
-                MinWidth="560"
-                MinHeight="320"
-                BorderThickness="0"
-                Background="Transparent" />
+            <StackPanel x:Name="ContentHost">
+                <Image
+                    x:Name="ImageView"
+                    MaxWidth="660"
+                    MaxHeight="440"
+                    Stretch="Uniform"
+                    HorizontalAlignment="Left"
+                    Visibility="Collapsed" />
+                <TextBox
+                    x:Name="TextBox"
+                    IsReadOnly="True"
+                    TextWrapping="Wrap"
+                    AcceptsReturn="True"
+                    FontFamily="Consolas"
+                    FontSize="12"
+                    MinWidth="560"
+                    MinHeight="320"
+                    BorderThickness="0"
+                    Background="Transparent" />
+                <TextBox
+                    x:Name="HexBox"
+                    IsReadOnly="True"
+                    AcceptsReturn="True"
+                    FontFamily="Consolas"
+                    FontSize="12"
+                    MinWidth="560"
+                    MinHeight="320"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    Visibility="Collapsed" />
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </Window>

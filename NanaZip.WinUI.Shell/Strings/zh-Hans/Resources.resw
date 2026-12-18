@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="NavBack.Label" xml:space="preserve"><value>后退</value></data>
+  <data name="NavUp.Label" xml:space="preserve"><value>上级</value></data>
+  <data name="CmdAdd.Label" xml:space="preserve"><value>添加</value></data>
+  <data name="CmdExtractTo.Label" xml:space="preserve"><value>解压到</value></data>
+  <data name="CmdTest.Label" xml:space="preserve"><value>测试</value></data>
+  <data name="CmdCopy.Label" xml:space="preserve"><value>复制</value></data>
+  <data name="CmdMove.Label" xml:space="preserve"><value>移动</value></data>
+  <data name="CmdDelete.Label" xml:space="preserve"><value>删除</value></data>
+  <data name="CmdRename.Label" xml:space="preserve"><value>重命名</value></data>
+  <data name="CmdInfo.Label" xml:space="preserve"><value>信息</value></data>
+  <data name="CmdHash.Label" xml:space="preserve"><value>哈希</value></data>
+  <data name="CmdSort.Text" xml:space="preserve"><value>排序</value></data>
+  <data name="CmdView.Text" xml:space="preserve"><value>视图</value></data>
+  <data name="CardNewTitle.Text" xml:space="preserve"><value>新建压缩包</value></data>
+  <data name="CardNewDesc.Text" xml:space="preserve"><value>选择文件或文件夹，创建 7z / zip / xz 等压缩包</value></data>
+  <data name="CardOpenTitle.Text" xml:space="preserve"><value>打开压缩包</value></data>
+  <data name="CardOpenDesc.Text" xml:space="preserve"><value>浏览、解压或修改已有压缩包内容</value></data>
+  <data name="CardHashTitle.Text" xml:space="preserve"><value>哈希与基准</value></data>
+  <data name="CardHashDesc.Text" xml:space="preserve"><value>计算文件哈希（MD5 / SHA-3 / SM3…）或跑压缩基准测试</value></data>
+  <data name="BtnBrowseFilesystem.Text" xml:space="preserve"><value>浏览此电脑（文件系统）</value></data>
+  <data name="DropzoneHint.Text" xml:space="preserve"><value>拖放文件或文件夹到此处，直接开始压缩</value></data>
+  <data name="ColName.Text" xml:space="preserve"><value>名称</value></data>
+  <data name="ColSize.Text" xml:space="preserve"><value>大小</value></data>
+  <data name="ColPacked.Text" xml:space="preserve"><value>压缩后</value></data>
+  <data name="ColRatio.Text" xml:space="preserve"><value>比率</value></data>
+  <data name="ColModified.Text" xml:space="preserve"><value>修改时间</value></data>
+  <data name="ColAttr.Text" xml:space="preserve"><value>属性</value></data>
+  <data name="ReadyText.Text" xml:space="preserve"><value>就绪</value></data>
+  <data name="AddressBox.PlaceholderText" xml:space="preserve"><value>此电脑</value></data>
+</root>

@@ -731,21 +731,9 @@ public sealed partial class MainWindow : Window
             }
             else
             {
-                try
-                {
-                    var text = File.ReadAllText(row.Name.Replace('/', '\\'));
-                    if (text.Length > 40_000)
-                    {
-                        text = text[..40_000] + "\r\n…（已截断）";
-                    }
-
-                    this.SetStatus($"预览：{row.DisplayName}");
-                    new Dialogs.PreviewWindow(row.DisplayName, text).Activate();
-                }
-                catch
-                {
-                    this.SetStatus("该文件类型暂不支持预览。");
-                }
+                var diskPath = row.Name.Replace('/', '\\');
+                this.SetStatus($"预览：{row.DisplayName}");
+                new Dialogs.PreviewWindow(row.DisplayName, diskPath).Activate();
             }
 
             return;
@@ -802,14 +790,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var content = File.ReadAllText(extracted).TrimEnd();
-        if (content.Length > 40_000)
-        {
-            content = content[..40_000] + "\r\n…（已截断）";
-        }
-
         this.SetStatus($"预览：{row.DisplayName}");
-        new Dialogs.PreviewWindow(row.DisplayName, content).Activate();
+        new Dialogs.PreviewWindow(row.DisplayName, extracted).Activate();
     }
 
     /// <summary>
