@@ -93,6 +93,15 @@ public sealed class FileManagerOptions
     public ClassicBool ShowGrid { get; set; } = ClassicBool.Default(false);
     public ClassicBool SingleClick { get; set; } = ClassicBool.Default(false);
     public string Language { get; set; } = string.Empty;
+
+    /// <summary>外部"查看器"程序路径（经典版 <c>FM\Viewer</c>）。</summary>
+    public string Viewer { get; set; } = string.Empty;
+
+    /// <summary>外部"编辑器"程序路径（经典版 <c>FM\Editor</c>）。</summary>
+    public string Editor { get; set; } = string.Empty;
+
+    /// <summary>外部"比较工具"路径（经典版 <c>FM\Diff</c>）。</summary>
+    public string Diff { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -275,6 +284,9 @@ public sealed class ClassicSettings
         options.ShowGrid = ReadBool(key, "ShowGrid", false);
         options.SingleClick = ReadBool(key, "SingleClick", false);
         options.Language = key.GetValue("Lang") as string ?? string.Empty;
+        options.Viewer = key.GetValue("Viewer") as string ?? string.Empty;
+        options.Editor = key.GetValue("Editor") as string ?? string.Empty;
+        options.Diff = key.GetValue("Diff") as string ?? string.Empty;
     }
 
     private void SaveFileManager()
@@ -284,14 +296,21 @@ public sealed class ClassicSettings
         WriteBool(key, "ShowRealFileIcons", options.ShowRealFileIcons);
         WriteBool(key, "ShowGrid", options.ShowGrid);
         WriteBool(key, "SingleClick", options.SingleClick);
-        if (string.IsNullOrEmpty(options.Language))
+        WriteString(key, "Lang", options.Language);
+        WriteString(key, "Viewer", options.Viewer);
+        WriteString(key, "Editor", options.Editor);
+        WriteString(key, "Diff", options.Diff);
+    }
+
+    private static void WriteString(RegistryKey key, string name, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
         {
-            key.DeleteValue("Lang", throwOnMissingValue: false);
+            key.DeleteValue(name, throwOnMissingValue: false);
+            return;
         }
-        else
-        {
-            key.SetValue("Lang", options.Language, RegistryValueKind.String);
-        }
+
+        key.SetValue(name, value, RegistryValueKind.String);
     }
 
     private static ClassicBool ReadBool(RegistryKey key, string name, bool fallback)

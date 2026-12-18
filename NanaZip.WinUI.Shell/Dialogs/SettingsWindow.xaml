@@ -211,6 +211,80 @@
                                 <Button x:Name="RegisterButton" x:Uid="SettingsSparseButton" Content="注册稀疏包身份" Click="RegisterClick" />
                             </StackPanel>
                         </Border>
+
+                        <TextBlock x:Uid="SettingsSectionTools" Text="外部工具" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel Spacing="14">
+                                <TextBlock x:Uid="SettingsToolsHint" Style="{StaticResource HintStyle}"
+                                           Text="与经典版共用 HKCU\Software\NanaZip\FM 下的 Viewer / Editor / Diff 设置。" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Name="ViewerBox"
+                                        x:Uid="SettingsViewer"
+                                        Grid.Column="0"
+                                        Header="查看器"
+                                        AutomationProperties.Name="查看器路径"
+                                        PlaceholderText="例如 notepad.exe"
+                                        TextChanged="ViewerBoxTextChanged" />
+                                    <Button
+                                        Grid.Column="1"
+                                        x:Uid="SettingsBrowse"
+                                        Content="浏览…"
+                                        VerticalAlignment="Bottom"
+                                        Tag="viewer"
+                                        Click="BrowseToolClick"
+                                        AutomationProperties.Name="浏览查看器" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Name="EditorBox"
+                                        x:Uid="SettingsEditor"
+                                        Grid.Column="0"
+                                        Header="编辑器"
+                                        AutomationProperties.Name="编辑器路径"
+                                        PlaceholderText="例如 notepad.exe"
+                                        TextChanged="EditorBoxTextChanged" />
+                                    <Button
+                                        Grid.Column="1"
+                                        x:Uid="SettingsBrowse"
+                                        Content="浏览…"
+                                        VerticalAlignment="Bottom"
+                                        Tag="editor"
+                                        Click="BrowseToolClick"
+                                        AutomationProperties.Name="浏览编辑器" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Name="DiffBox"
+                                        x:Uid="SettingsDiff"
+                                        Grid.Column="0"
+                                        Header="比较工具"
+                                        AutomationProperties.Name="比较工具路径"
+                                        PlaceholderText="例如 WinMergeU.exe"
+                                        TextChanged="DiffBoxTextChanged" />
+                                    <Button
+                                        Grid.Column="1"
+                                        x:Uid="SettingsBrowse"
+                                        Content="浏览…"
+                                        VerticalAlignment="Bottom"
+                                        Tag="diff"
+                                        Click="BrowseToolClick"
+                                        AutomationProperties.Name="浏览比较工具" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     </Grid>
                 </ScrollViewer>

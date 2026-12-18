@@ -88,6 +88,10 @@ public sealed partial class SettingsWindow : Window
             var lang when lang.StartsWith("en", StringComparison.OrdinalIgnoreCase) => 2,
             _ => 0,
         };
+
+        this.ViewerBox.Text = this._settings.FileManager.Viewer;
+        this.EditorBox.Text = this._settings.FileManager.Editor;
+        this.DiffBox.Text = this._settings.FileManager.Diff;
     }
 
     /// <summary>Persists the classic configuration and lets the shell re-read it.</summary>
@@ -269,6 +273,85 @@ public sealed partial class SettingsWindow : Window
             _ => string.Empty,
         };
         this.Persist();
+    }
+
+    private void ViewerBoxTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!this._initialized)
+        {
+            return;
+        }
+
+        this._settings.FileManager.Viewer = this.ViewerBox.Text.Trim();
+        this.Persist();
+    }
+
+    private void EditorBoxTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!this._initialized)
+        {
+            return;
+        }
+
+        this._settings.FileManager.Editor = this.EditorBox.Text.Trim();
+        this.Persist();
+    }
+
+    private void DiffBoxTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!this._initialized)
+        {
+            return;
+        }
+
+        this._settings.FileManager.Diff = this.DiffBox.Text.Trim();
+        this.Persist();
+    }
+
+    /// <summary>Picks an executable for the viewer / editor / diff slot.</summary>
+    private async void BrowseToolClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string tag })
+        {
+            return;
+        }
+
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker
+            {
+                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder,
+                ViewMode = Windows.Storage.Pickers.PickerViewMode.List,
+            };
+            picker.FileTypeFilter.Add(".exe");
+            picker.FileTypeFilter.Add("*");
+
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+            var file = await picker.PickSingleFileAsync();
+            if (file is null)
+            {
+                return;
+            }
+
+            switch (tag)
+            {
+                case "viewer":
+                    this.ViewerBox.Text = file.Path;
+                    break;
+                case "editor":
+                    this.EditorBox.Text = file.Path;
+                    break;
+                case "diff":
+                    this.DiffBox.Text = file.Path;
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            // 选择器不可用（例如无桌面会话）时忽略，用户可手工填写
+        }
     }
 
     private void ResetContextClick(object sender, RoutedEventArgs e)

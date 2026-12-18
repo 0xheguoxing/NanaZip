@@ -144,4 +144,10 @@
   <data name="SettingsOpenFolder.Header" xml:space="preserve"><value>解压完成后打开目标文件夹</value></data>
   <data name="SettingsSplitDest.Header" xml:space="preserve"><value>分割文件解到独立文件夹</value></data>
   <data name="SettingsSystemTitle.Text" xml:space="preserve"><value>系统集成</value></data>
+  <data name="SettingsSectionTools.Text" xml:space="preserve"><value>外部工具</value></data>
+  <data name="SettingsToolsHint.Text" xml:space="preserve"><value>与经典版共用 HKCU\Software\NanaZip\FM 下的 Viewer / Editor / Diff 设置。</value></data>
+  <data name="SettingsViewer.Header" xml:space="preserve"><value>查看器</value></data>
+  <data name="SettingsEditor.Header" xml:space="preserve"><value>编辑器</value></data>
+  <data name="SettingsDiff.Header" xml:space="preserve"><value>比较工具</value></data>
+  <data name="SettingsBrowse.Content" xml:space="preserve"><value>浏览…</value></data>
 </root>

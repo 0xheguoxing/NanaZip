@@ -144,4 +144,10 @@
   <data name="SettingsOpenFolder.Header" xml:space="preserve"><value>Open the target folder after extraction</value></data>
   <data name="SettingsSplitDest.Header" xml:space="preserve"><value>Extract split volumes into separate folders</value></data>
   <data name="SettingsSystemTitle.Text" xml:space="preserve"><value>Integration</value></data>
+  <data name="SettingsSectionTools.Text" xml:space="preserve"><value>External tools</value></data>
+  <data name="SettingsToolsHint.Text" xml:space="preserve"><value>Viewer / Editor / Diff are shared with the classic build at HKCU\Software\NanaZip\FM.</value></data>
+  <data name="SettingsViewer.Header" xml:space="preserve"><value>Viewer</value></data>
+  <data name="SettingsEditor.Header" xml:space="preserve"><value>Editor</value></data>
+  <data name="SettingsDiff.Header" xml:space="preserve"><value>Diff tool</value></data>
+  <data name="SettingsBrowse.Content" xml:space="preserve"><value>Browse…</value></data>
 </root>
