@@ -27,7 +27,7 @@ if (dir is null)
 
 var exe = Path.Combine(
     dir.FullName, "Output", "Binaries", "Release", "x64",
-    "net8.0-windows10.0.19041.0", "NanaZip.WinUI.Shell.exe");
+    "net8.0-windows10.0.19041.0", "NanaZip.exe");
 if (!File.Exists(exe))
 {
     Console.Error.WriteLine($"FAIL: shell exe not found: {exe}");
@@ -47,7 +47,7 @@ var report = new List<string>
 // ---- helpers ----
 void KillRunningInstances()
 {
-    foreach (var process in Process.GetProcessesByName("NanaZip.WinUI.Shell"))
+    foreach (var process in Process.GetProcessesByName("NanaZip"))
     {
         try { process.Kill(); } catch { /* already gone */ }
     }

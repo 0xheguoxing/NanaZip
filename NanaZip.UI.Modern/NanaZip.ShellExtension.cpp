@@ -197,7 +197,8 @@ namespace
     // (kernel untouched; falls back to the classic engine when absent)
     static UString GetWinUIShellPath()
     {
-        return GetShellBaseDir() + L"NanaZip.WinUI.Shell.exe";
+        // WinUI 壳就是包内的 NanaZip.exe（经典 FM 已不再分发）
+        return GetShellBaseDir() + L"NanaZip.exe";
     }
 
     static bool WinUIShellExists()

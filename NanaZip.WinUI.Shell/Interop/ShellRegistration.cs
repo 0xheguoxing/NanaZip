@@ -17,8 +17,10 @@ public static class ShellRegistration
         ".7z", ".zip", ".xz", ".tar", ".gz", ".bz2", ".zst", ".wim",
     };
 
-    private static string ExePath => Path.Combine(
-        AppContext.BaseDirectory, "NanaZip.WinUI.Shell.exe");
+    /// <summary>当前进程的可执行文件（即壳本身，改名前是 NanaZip.WinUI.Shell.exe）。</summary>
+    private static string ExePath =>
+        Environment.ProcessPath
+        ?? Path.Combine(AppContext.BaseDirectory, "NanaZip.exe");
 
     /// <summary>Registers ProgID, extension links, and static verbs.</summary>
     public static string RegisterAll()

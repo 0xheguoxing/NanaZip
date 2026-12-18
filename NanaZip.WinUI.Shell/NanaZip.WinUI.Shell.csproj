@@ -19,7 +19,11 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <Version>0.1.0.0</Version>
-        <AssemblyName>NanaZip.WinUI.Shell</AssemblyName>
+        <!--
+            输出名定为 NanaZip.exe：用户双击的就是新界面。
+            经典 FM 的 NanaZip.exe 不再随包分发（源码保留在 NanaZip.UI.Classic）。
+        -->
+        <AssemblyName>NanaZip</AssemblyName>
         <LangVersion>latest</LangVersion>
     </PropertyGroup>
 
@@ -50,7 +54,7 @@
 
     <ItemGroup>
         <!-- Sparse package identity: manifest at output root, logo at Assets\ -->
-        <None Include="Identity\NanaZip.Pkg.appxmanifest" Link="NanaZip.Pkg.appxmanifest">
+        <None Include="Identity\NanaZip.Pkg.appxmanifest" Link="AppxManifest.xml">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
         <None Include="Identity\Assets\PackageLogo.png" Link="Assets\PackageLogo.png">

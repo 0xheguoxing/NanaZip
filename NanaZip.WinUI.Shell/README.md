@@ -93,3 +93,10 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
   Win11 新式右键菜单出现带 NanaZip 图标的 “NanaZip Preview” 分组 -> 子菜单
   Add to archive... / Add to "x.7z" / Add to "x.zip" / CRC-32 / CRC-64 / SHA-1 /
   SHA-256 / *；点 Add to archive... 能拉起 WinUI 壳的「新建压缩包」对话框。
+
+## 唯一入口：NanaZip.exe
+
+壳的 AssemblyName 就是 `NanaZip`，构建产物是 `NanaZip.exe`——用户双击、文件关联、
+右键菜单（ShellExtension）全部指向它。经典 7-Zip 文件管理器的 `NanaZip.exe`
+不再随包分发（`tools\deploy.ps1` 会把它从引擎目录里排除），源码仍保留在
+`NanaZip.UI.Classic`，需要时单独构建即可。

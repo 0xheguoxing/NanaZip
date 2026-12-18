@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Package
     xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
     xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
@@ -7,14 +7,16 @@
     xmlns:desktop10="http://schemas.microsoft.com/appx/manifest/desktop/windows10/10"
     xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
     xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-    IgnorableNamespaces="com desktop4 desktop5 desktop10 rescap">
+    xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+    IgnorableNamespaces="com desktop4 desktop5 desktop10 rescap uap10">
 
-    <Identity Name="NanaZip.Pkg" Publisher="CN=NanaZip Dev" Version="1.0.0.0" />
+    <Identity Name="NanaZip.Pkg" Publisher="CN=NanaZip Dev" Version="1.0.1.0" />
 
     <Properties>
         <DisplayName>NanaZip Shell Identity</DisplayName>
         <PublisherDisplayName>NanaZip Dev</PublisherDisplayName>
         <Logo>Assets\PackageLogo.png</Logo>
+        <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
     </Properties>
 
     <Resources>
@@ -36,7 +38,7 @@
     <Applications>
         <Application
             Id="NanaZipShell"
-            Executable="NanaZip.WinUI.Shell.exe"
+            Executable="NanaZip.exe"
             EntryPoint="Windows.FullTrustApplication">
             <uap:VisualElements
                 DisplayName="NanaZip Shell"

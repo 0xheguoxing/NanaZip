@@ -41,9 +41,16 @@ if ($Destination -eq "")
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 Copy-Item (Join-Path $shellDir "*") $Destination -Recurse -Force
 
-# 原生引擎运行时（GUI 引擎、控制台、编解码器、K7 运行库）
+# 原生引擎运行时（控制台/GUI 引擎、编解码器、K7 运行库）。
+# 经典 FM 的 NanaZip.exe（旧界面）不再分发：同名文件由 WinUI 壳提供，
+# 源码仍保留在 NanaZip.UI.Classic。
 Get-ChildItem $engineDir -Include "*.exe", "*.dll", "*.xbf" -Recurse -Depth 0 |
+    Where-Object { $_.Name -ne "NanaZip.exe" } |
     Copy-Item -Destination $Destination -Force
+
+# 清理旧命名的壳（改名前的产物）
+Remove-Item (Join-Path $Destination "NanaZip.WinUI.Shell.exe") -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $Destination "NanaZip.WinUI.Shell.dll") -Force -ErrorAction SilentlyContinue
 
 Write-Host "DEPLOY_OK: $Destination"
 Write-Host ("files: " + (Get-ChildItem $Destination -File).Count)
