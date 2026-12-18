@@ -100,3 +100,22 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
 右键菜单（ShellExtension）全部指向它。经典 7-Zip 文件管理器的 `NanaZip.exe`
 不再随包分发（`tools\deploy.ps1` 会把它从引擎目录里排除），源码仍保留在
 `NanaZip.UI.Classic`，需要时单独构建即可。
+## 稀疏包注册排障（2026-12-18 复现记录）
+
+注册方式：`tools\register-sparse.ps1` →
+`PackageManager.AddPackageByUriAsync(AppxManifest.xml, { AllowUnsigned, ExternalLocationUri })`，
+用 **Windows PowerShell 5.1** 执行。成功时的关键条件：
+
+1. 清单文件名必须是 `AppxManifest.xml`（构建已直接产出）；
+2. 清单必须是 **UTF-8 带 BOM**（`Set-Content` 会丢 BOM，改完要补回来）；
+3. `desktop4/com` 扩展挂在 Application 级 `Extensions` 下，并声明 `rescap:runFullTrust`；
+4. 机器需要 msixvc 暂存组件（安装 Microsoft Store 的「游戏服务」即 GamingServices）。
+
+排障工具：`UiTest\SparseRegistrar`（C# 版注册器，绕开 PowerShell 的 WinRT 投影）
+和 `UiTest\probe-sparse.ps1`（用微软最小的仅身份清单验证部署栈本身）。
+
+2026-12-18 下午出现过一次全环境失败：任何松散清单（包括微软最小模板）
+`AddPackageByUriAsync` / `Add-AppxPackage -Stage` 都同步抛 `0x80070057 参数错误`，
+而普通 MSIX（App Installer 更新）正常 —— 说明是 msixvc 暂存会话卡死，
+重启系统（或管理员重启 GamingServices）后即可恢复。
+没有包身份时右键菜单仍走 `Interop\ShellRegistration.cs` 注册的 HKCU 经典菜单项。
