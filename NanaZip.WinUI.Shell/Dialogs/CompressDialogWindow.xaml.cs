@@ -12,7 +12,11 @@ public sealed record CompressRequest(
     string Format,
     int Level,
     string? Password,
-    bool EncryptNames);
+    bool EncryptNames)
+{
+    /// <summary>移动模式: 压缩成功后删除原始条目。</summary>
+    public bool DeleteInputsAfter { get; init; }
+}
 
 /// <summary>
 /// Compress dialog (phase 2 rewrite): collects format/level/password/output
@@ -25,10 +29,11 @@ public sealed partial class CompressDialogWindow : Window
     /// <summary>Raised once when the user confirms the dialog.</summary>
     public event Action<CompressRequest>? CompressRequested;
 
-    public CompressDialogWindow(string[] inputs, string defaultOutputPath, string? hint = null)
+    public CompressDialogWindow(string[] inputs, string defaultOutputPath, string? hint = null, bool moveMode = false)
     {
         this.InitializeComponent();
-        this.Title = "新建压缩包 - NanaZip";
+        this._moveMode = moveMode;
+        this.Title = (moveMode ? "移动到压缩包" : "新建压缩包") + " - NanaZip";
         this.SystemBackdrop = new MicaBackdrop();
         if (this.AppWindow is not null)
         {
@@ -43,6 +48,10 @@ public sealed partial class CompressDialogWindow : Window
     }
 
     private readonly string[] _inputs;
+    private readonly bool _moveMode;
+
+    /// <summary>移动模式透传标记。</summary>
+    public bool MoveMode => this._moveMode;
 
     private void CompressClick(object sender, RoutedEventArgs e)
     {
@@ -62,7 +71,10 @@ public sealed partial class CompressDialogWindow : Window
             format,
             level,
             string.IsNullOrEmpty(password) ? null : password,
-            this.EncryptNamesCheck.IsChecked == true));
+            this.EncryptNamesCheck.IsChecked == true)
+        {
+            DeleteInputsAfter = this._moveMode,
+        });
         this.Close();
     }
 

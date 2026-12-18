@@ -944,7 +944,8 @@ namespace NanaZip::ShellExtension
                         CommandID::CompressToZip));
             }
 
-            if (ContextMenuFlags & NContextMenuFlags::kCompressEmail)
+            if ((ContextMenuFlags & NContextMenuFlags::kCompressEmail)
+                && !WinUIShellExists())
             {
                 UString TranslatedString;
                 LangString(IDS_CONTEXT_COMPRESS_EMAIL, TranslatedString);
@@ -956,7 +957,8 @@ namespace NanaZip::ShellExtension
                         CommandID::CompressEmail));
             }
 
-            if (ContextMenuFlags & NContextMenuFlags::kCompressTo7zEmail)
+            if ((ContextMenuFlags & NContextMenuFlags::kCompressTo7zEmail)
+                && !WinUIShellExists())
             {
                 UString TranslatedString;
                 LangString(IDS_CONTEXT_COMPRESS_TO_EMAIL, TranslatedString);
@@ -969,7 +971,8 @@ namespace NanaZip::ShellExtension
                         CommandID::CompressTo7zEmail));
             }
 
-            if (ContextMenuFlags & NContextMenuFlags::kCompressToZipEmail)
+            if ((ContextMenuFlags & NContextMenuFlags::kCompressToZipEmail)
+                && !WinUIShellExists())
             {
                 UString TranslatedString;
                 LangString(IDS_CONTEXT_COMPRESS_TO_EMAIL, TranslatedString);

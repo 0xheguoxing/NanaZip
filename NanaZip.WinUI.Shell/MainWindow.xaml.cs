@@ -356,6 +356,48 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>移动：压缩选中项，成功核验后删除原始条目（仅文件系统模式）。</summary>
+    private async void MoveClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!this._browseMode)
+            {
+                this.SetStatus("移动仅在文件系统浏览模式下可用（压缩包内请使用重命名/删除）。");
+                return;
+            }
+
+            var selected = this.FileList.SelectedItems
+                .Cast<FrameworkElement>()
+                .Select(item => (item.Tag as EngineLauncher.EntryInfo)?.Name)
+                .Where(path => path is not null)
+                .Select(path => path!.Replace('/', '\\'))
+                .ToList();
+            if (selected.Count == 0)
+            {
+                this.SetStatus("请先选中要移动的条目。");
+                return;
+            }
+
+            var anchor = selected[0];
+            var anchorDirectory = Directory.Exists(anchor)
+                ? anchor
+                : Path.GetDirectoryName(anchor) ?? Environment.CurrentDirectory;
+            var dialog = new Dialogs.CompressDialogWindow(
+                selected.ToArray(),
+                Path.Combine(anchorDirectory, $"moved-{DateTime.Now:HHmmss}.7z"),
+                "移动模式：压缩成功并核验后，将删除选中的原始条目。",
+                moveMode: true);
+            dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
+                () => this.RunCompression(request));
+            dialog.Activate();
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"移动出错：{ex.Message}");
+        }
+    }
+
     private async void TestClick(object sender, RoutedEventArgs e)
     {
         try
@@ -618,6 +660,35 @@ public sealed partial class MainWindow : Window
         var size = File.Exists(request.ArchivePath)
             ? new FileInfo(request.ArchivePath).Length
             : 0;
+
+        if (request.DeleteInputsAfter)
+        {
+            var failures = new List<string>();
+            foreach (var input in request.Inputs)
+            {
+                try
+                {
+                    if (Directory.Exists(input))
+                    {
+                        Directory.Delete(input, recursive: true);
+                    }
+                    else if (File.Exists(input))
+                    {
+                        File.Delete(input);
+                    }
+                }
+                catch (Exception deleteError)
+                {
+                    failures.Add($"{Path.GetFileName(input)}：{deleteError.Message}");
+                }
+            }
+
+            this.SetStatus(failures.Count == 0
+                ? $"移动完成：{request.ArchivePath}（原始条目已删除）"
+                : $"压缩完成，但部分原始条目删除失败：{string.Join("；", failures)}");
+            return;
+        }
+
         this.SetStatus($"压缩完成：{request.ArchivePath}（{size} 字节）");
         new Dialogs.InfoWindow(request.ArchivePath, size, 0).Activate();
     }

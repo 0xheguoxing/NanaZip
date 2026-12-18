@@ -161,8 +161,10 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <AppBarButton
+                    x:Name="MoveButton"
                     Label="移动"
-                    IsEnabled="False">
+                    Click="MoveClick"
+                    AutomationProperties.Name="移动">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE8C6;" />
                     </AppBarButton.Icon>
