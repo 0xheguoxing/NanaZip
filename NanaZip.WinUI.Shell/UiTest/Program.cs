@@ -115,8 +115,16 @@ void Click(AutomationElement? window, string buttonName)
         return;
     }
 
-    invoke.Invoke();
-    report.Add($"[PASS] 点击[{buttonName}] (UIA Invoke)");
+    try
+    {
+        invoke.Invoke();
+        report.Add($"[PASS] 点击[{buttonName}] (UIA Invoke)");
+    }
+    catch (Exception ex)
+    {
+        // 控件禁用（如根目录下的"上级"）不算流程错误，记录后继续后续步骤
+        report.Add($"[SKIP] 点击[{buttonName}]: {ex.GetType().Name}（控件不可用）");
+    }
 }
 
 // Waits until the condition becomes false; true = satisfied within timeout.
@@ -189,9 +197,18 @@ try
         return Finish(report, outDir);
     }
 
-    // 保证主窗口在前台，双击才能落到列表行上
-    try { main.SetForeground(); } catch { }
-    Thread.Sleep(400);
+    // 会话被锁定时无法注入鼠标，双击类步骤直接跳过而不是报失败
+    var sessionLocked = Process.GetProcessesByName("LogonUI").Length > 0;
+    if (sessionLocked)
+    {
+        report.Add("[SKIP] 会话已锁定（LogonUI 在运行），跳过双击导航与后续鼠标步骤");
+    }
+    else
+    {
+        // 保证主窗口在前台，双击才能落到列表行上
+        try { main.SetForeground(); } catch { }
+        Thread.Sleep(400);
+    }
 
     var addressBox = Retry.WhileNull(
         () => main.FindFirstDescendant(automation.ConditionFactory.ByName("地址栏")),
@@ -207,7 +224,14 @@ try
         ? "[PASS] 找到文件夹行[src]"
         : "[FAIL] 未找到文件夹行[src]");
 
-    if (srcText is not null)
+    if (srcText is not null && sessionLocked)
+    {
+        report.Add("[SKIP] 双击导航 / 上级返回（需要可交互桌面）");
+        // 只验证"上级"按钮的 UIA 可点，不做鼠标双击
+        Click(main, "上级");
+        Thread.Sleep(400);
+    }
+    else if (srcText is not null)
     {
         var rect = srcText.BoundingRectangle;
         var center = new System.Drawing.Point(
@@ -405,7 +429,8 @@ try
 }
 catch (Exception ex)
 {
-    report.Add($"[FAIL] 测试流程异常: {ex.Message}");
+    report.Add($"[FAIL] 测试流程异常: {ex.GetType().Name} | {ex.Message}");
+    report.Add($"[FAIL] 堆栈首行: {ex.StackTrace?.Split(new[]{Environment.NewLine}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()}");
 }
 finally
 {

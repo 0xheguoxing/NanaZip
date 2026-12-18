@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AssemblyName>NanaZip.SettingsTest</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- 直接复用壳里的配置层，保证测的是同一份代码 -->
+        <Compile Include="..\..\Interop\ClassicSettings.cs" Link="ClassicSettings.cs" />
+    </ItemGroup>
+
+</Project>

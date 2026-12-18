@@ -17,6 +17,21 @@ public static class SparsePackageRegistrar
     {
         try
         {
+            // 已经注册过：直接确认状态（松散清单 API 在部分 Insider 版本上
+            // 会返回 0x80070057，重复调用没有意义）
+            var registered = Windows.ApplicationModel.Package.Current;
+            if (registered is not null)
+            {
+                return $"已注册：{registered.Id.FullName}";
+            }
+        }
+        catch
+        {
+            // 没有包身份，继续尝试注册
+        }
+
+        try
+        {
             if (!ApiInformation.IsTypePresent(
                 "Windows.Management.Deployment.PackageManager"))
             {
@@ -50,7 +65,16 @@ public static class SparsePackageRegistrar
         }
         catch (Exception ex)
         {
-            return $"注册失败：{ex.Message}";
+            var hr = $"0x{ex.HResult:X8}";
+            var hint = ex.HResult switch
+            {
+                unchecked((int)0x80070057) =>
+                    "（松散清单 API 在此系统版本不可用，请运行 NanaZip.WinUI.Shell\\tools\\fix-menu.ps1 走签名路径）",
+                unchecked((int)0x80073D2E) => "（清单缺少 uap10:AllowExternalContent）",
+                unchecked((int)0x80073D2C) => "（包未签名，需先信任开发证书）",
+                _ => string.Empty,
+            };
+            return $"注册失败：{hr} {ex.Message.Trim()}{hint}";
         }
     }
 }
