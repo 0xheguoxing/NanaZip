@@ -269,12 +269,16 @@ try
         TimeSpan.FromSeconds(10));
     var copyWindow = Retry.WhileNull(
         () => FindWindow(automation, "复制路径 - NanaZip"),
-        TimeSpan.FromSeconds(60)).Result;
-    report.Add(copyWindow is not null
-        ? "[PASS] 解压完成,复制路径窗口出现"
-        : "[FAIL] 复制路径窗口未出现");
-    Shot(automation, "复制路径 - NanaZip", "06-copy-path");
-    Click(copyWindow, "关闭");
+        TimeSpan.FromSeconds(20)).Result;
+    // 经典交互：解压完成后只关闭进度窗口，不再弹复制路径窗口
+    report.Add(copyWindow is null
+        ? "[PASS] 解压完成且不弹复制路径窗口（经典交互）"
+        : "[FAIL] 解压后仍弹出了复制路径窗口");
+    if (copyWindow is not null)
+    {
+        Shot(automation, "复制路径 - NanaZip", "06-copy-path");
+        Click(copyWindow, "关闭");
+    }
 
     // ---- flow 3: 添加 → 压缩对话框 → 完整压缩 ----
     if (!AppAlive(app, "压缩前"))
@@ -300,9 +304,14 @@ try
         : "[FAIL] 对话框发起的压缩未完成");
     var infoWindow2 = Retry.WhileNull(
         () => FindWindow(automation, "信息 - NanaZip"),
-        TimeSpan.FromSeconds(10)).Result;
-    Shot(automation, "信息 - NanaZip", "08-info-2");
-    Click(infoWindow2, "关闭");
+        TimeSpan.FromSeconds(6)).Result;
+    report.Add(infoWindow2 is null
+        ? "[PASS] 压缩完成不弹信息窗口（经典交互）"
+        : "[FAIL] 压缩后仍弹出了信息窗口");
+    if (infoWindow2 is not null)
+    {
+        Click(infoWindow2, "关闭");
+    }
 
     // ---- flow 4: 设置 → 深色主题切换 → 稀疏包注册 ----
     if (!AppAlive(app, "设置前"))
@@ -334,6 +343,23 @@ try
     else
     {
         report.Add("[FAIL] 未找到主题下拉框");
+    }
+
+    // 注册按钮在"系统集成"页，先切页再点
+    var systemPage = settingsWindow?.FindFirstDescendant(
+        settingsWindow.ConditionFactory.ByName("系统集成"));
+    if (systemPage is not null)
+    {
+        try
+        {
+            systemPage.Patterns.SelectionItem.Pattern.Select();
+            Thread.Sleep(500);
+            report.Add("[PASS] 设置窗口切换到系统集成页");
+        }
+        catch (Exception ex)
+        {
+            report.Add($" [INFO] 切换系统集成页失败: {ex.Message}");
+        }
     }
 
     Click(settingsWindow, "注册稀疏包身份");

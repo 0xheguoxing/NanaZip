@@ -100,4 +100,48 @@
   <data name="MoreReveal.Text" xml:space="preserve"><value>在资源管理器中显示</value></data>
   <data name="MoreAbout.Text" xml:space="preserve"><value>关于</value></data>
   <data name="MoreSettings.Text" xml:space="preserve"><value>设置</value></data>
+  <data name="SettingsNavGeneral.Content" xml:space="preserve"><value>常规</value></data>
+  <data name="SettingsNavContext.Content" xml:space="preserve"><value>右键菜单</value></data>
+  <data name="SettingsNavArchive.Content" xml:space="preserve"><value>压缩与解压</value></data>
+  <data name="SettingsNavSystem.Content" xml:space="preserve"><value>系统集成</value></data>
+  <data name="SettingsLanguage.Header" xml:space="preserve"><value>界面语言</value></data>
+  <data name="SettingsLanguageAuto.Content" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="SettingsLanguageZh.Content" xml:space="preserve"><value>中文（简体）</value></data>
+  <data name="SettingsLanguageEn.Content" xml:space="preserve"><value>English</value></data>
+  <data name="SettingsLanguageHint.Text" xml:space="preserve"><value>语言同时写入经典引擎的 Lang 与壳的资源语言，重启后生效。</value></data>
+  <data name="SettingsSectionBehavior.Text" xml:space="preserve"><value>行为</value></data>
+  <data name="SettingsExtractOnOpen.Header" xml:space="preserve"><value>打开压缩包时自动解压</value></data>
+  <data name="SettingsContextTitle.Text" xml:space="preserve"><value>右键菜单</value></data>
+  <data name="SettingsContextHint.Text" xml:space="preserve"><value>这些开关直接写入 HKCU\Software\NanaZip\Options，与经典版共用同一份配置。</value></data>
+  <data name="SettingsContextCommands.Text" xml:space="preserve"><value>显示的命令</value></data>
+  <data name="SettingsCmdOpen.Content" xml:space="preserve"><value>打开压缩包</value></data>
+  <data name="SettingsCmdTest.Content" xml:space="preserve"><value>测试压缩包</value></data>
+  <data name="SettingsCmdExtract.Content" xml:space="preserve"><value>解压文件…</value></data>
+  <data name="SettingsCmdExtractHere.Content" xml:space="preserve"><value>解压到当前位置</value></data>
+  <data name="SettingsCmdExtractHereSmart.Content" xml:space="preserve"><value>智能解压</value></data>
+  <data name="SettingsCmdExtractTo.Content" xml:space="preserve"><value>解压到指定文件夹</value></data>
+  <data name="SettingsCmdCompress.Content" xml:space="preserve"><value>添加到压缩包…</value></data>
+  <data name="SettingsCmdCompress7z.Content" xml:space="preserve"><value>添加到 "*.7z"</value></data>
+  <data name="SettingsCmdCompressZip.Content" xml:space="preserve"><value>添加到 "*.zip"</value></data>
+  <data name="SettingsCmdHash.Content" xml:space="preserve"><value>哈希值（CRC-32 / SHA-256…）</value></data>
+  <data name="SettingsContextStyle.Text" xml:space="preserve"><value>菜单样式</value></data>
+  <data name="SettingsCascaded.Header" xml:space="preserve"><value>使用级联子菜单</value></data>
+  <data name="SettingsMenuIcons.Header" xml:space="preserve"><value>菜单项显示图标</value></data>
+  <data name="SettingsElimDup.Header" xml:space="preserve"><value>解压时消除多余的根目录</value></data>
+  <data name="SettingsResetContext.Content" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="SettingsContextApplyHint.Text" xml:space="preserve"><value>改动立即写入注册表；资源管理器若未刷新，右键菜单会在下次刷新时更新。</value></data>
+  <data name="SettingsArchiveTitle.Text" xml:space="preserve"><value>压缩与解压</value></data>
+  <data name="SettingsSectionCompression.Text" xml:space="preserve"><value>压缩默认值</value></data>
+  <data name="SettingsLevel.Header" xml:space="preserve"><value>压缩级别</value></data>
+  <data name="SettingsEncryptHeaders.Header" xml:space="preserve"><value>加密文件名（仅 7z）</value></data>
+  <data name="SettingsPreserveNtfs.Header" xml:space="preserve"><value>保留 NTFS 权限与属性</value></data>
+  <data name="SettingsSectionExtraction.Text" xml:space="preserve"><value>解压默认值</value></data>
+  <data name="SettingsOverwrite.Header" xml:space="preserve"><value>覆盖策略</value></data>
+  <data name="SettingsOverwriteAsk.Content" xml:space="preserve"><value>每次询问</value></data>
+  <data name="SettingsOverwriteReplace.Content" xml:space="preserve"><value>覆盖已有文件</value></data>
+  <data name="SettingsOverwriteSkip.Content" xml:space="preserve"><value>跳过已有文件</value></data>
+  <data name="SettingsOverwriteRename.Content" xml:space="preserve"><value>自动重命名</value></data>
+  <data name="SettingsOpenFolder.Header" xml:space="preserve"><value>解压完成后打开目标文件夹</value></data>
+  <data name="SettingsSplitDest.Header" xml:space="preserve"><value>分割文件解到独立文件夹</value></data>
+  <data name="SettingsSystemTitle.Text" xml:space="preserve"><value>系统集成</value></data>
 </root>

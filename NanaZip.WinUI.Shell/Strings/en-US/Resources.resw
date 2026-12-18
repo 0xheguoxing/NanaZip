@@ -100,4 +100,48 @@
   <data name="MoreReveal.Text" xml:space="preserve"><value>Show in File Explorer</value></data>
   <data name="MoreAbout.Text" xml:space="preserve"><value>About</value></data>
   <data name="MoreSettings.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsNavGeneral.Content" xml:space="preserve"><value>General</value></data>
+  <data name="SettingsNavContext.Content" xml:space="preserve"><value>Context menu</value></data>
+  <data name="SettingsNavArchive.Content" xml:space="preserve"><value>Compression</value></data>
+  <data name="SettingsNavSystem.Content" xml:space="preserve"><value>Integration</value></data>
+  <data name="SettingsLanguage.Header" xml:space="preserve"><value>Language</value></data>
+  <data name="SettingsLanguageAuto.Content" xml:space="preserve"><value>Follow system</value></data>
+  <data name="SettingsLanguageZh.Content" xml:space="preserve"><value>中文（简体）</value></data>
+  <data name="SettingsLanguageEn.Content" xml:space="preserve"><value>English</value></data>
+  <data name="SettingsLanguageHint.Text" xml:space="preserve"><value>Language is written to both the classic engine and the shell; a restart applies it.</value></data>
+  <data name="SettingsSectionBehavior.Text" xml:space="preserve"><value>Behaviour</value></data>
+  <data name="SettingsExtractOnOpen.Header" xml:space="preserve"><value>Extract automatically when opening an archive</value></data>
+  <data name="SettingsContextTitle.Text" xml:space="preserve"><value>Context menu</value></data>
+  <data name="SettingsContextHint.Text" xml:space="preserve"><value>These switches write to HKCU\Software\NanaZip\Options, shared with the classic build.</value></data>
+  <data name="SettingsContextCommands.Text" xml:space="preserve"><value>Commands</value></data>
+  <data name="SettingsCmdOpen.Content" xml:space="preserve"><value>Open archive</value></data>
+  <data name="SettingsCmdTest.Content" xml:space="preserve"><value>Test archive</value></data>
+  <data name="SettingsCmdExtract.Content" xml:space="preserve"><value>Extract files…</value></data>
+  <data name="SettingsCmdExtractHere.Content" xml:space="preserve"><value>Extract Here</value></data>
+  <data name="SettingsCmdExtractHereSmart.Content" xml:space="preserve"><value>Extract Here (Smart)</value></data>
+  <data name="SettingsCmdExtractTo.Content" xml:space="preserve"><value>Extract to folder</value></data>
+  <data name="SettingsCmdCompress.Content" xml:space="preserve"><value>Add to archive…</value></data>
+  <data name="SettingsCmdCompress7z.Content" xml:space="preserve"><value>Add to "*.7z"</value></data>
+  <data name="SettingsCmdCompressZip.Content" xml:space="preserve"><value>Add to "*.zip"</value></data>
+  <data name="SettingsCmdHash.Content" xml:space="preserve"><value>Checksums (CRC-32 / SHA-256…)</value></data>
+  <data name="SettingsContextStyle.Text" xml:space="preserve"><value>Menu style</value></data>
+  <data name="SettingsCascaded.Header" xml:space="preserve"><value>Use cascaded submenu</value></data>
+  <data name="SettingsMenuIcons.Header" xml:space="preserve"><value>Show icons in the menu</value></data>
+  <data name="SettingsElimDup.Header" xml:space="preserve"><value>Eliminate duplicate root folder on extract</value></data>
+  <data name="SettingsResetContext.Content" xml:space="preserve"><value>Restore defaults</value></data>
+  <data name="SettingsContextApplyHint.Text" xml:space="preserve"><value>Changes are written immediately; File Explorer picks them up on its next refresh.</value></data>
+  <data name="SettingsArchiveTitle.Text" xml:space="preserve"><value>Compression</value></data>
+  <data name="SettingsSectionCompression.Text" xml:space="preserve"><value>Compression defaults</value></data>
+  <data name="SettingsLevel.Header" xml:space="preserve"><value>Compression level</value></data>
+  <data name="SettingsEncryptHeaders.Header" xml:space="preserve"><value>Encrypt file names (7z only)</value></data>
+  <data name="SettingsPreserveNtfs.Header" xml:space="preserve"><value>Preserve NTFS permissions and attributes</value></data>
+  <data name="SettingsSectionExtraction.Text" xml:space="preserve"><value>Extraction defaults</value></data>
+  <data name="SettingsOverwrite.Header" xml:space="preserve"><value>Overwrite policy</value></data>
+  <data name="SettingsOverwriteAsk.Content" xml:space="preserve"><value>Ask every time</value></data>
+  <data name="SettingsOverwriteReplace.Content" xml:space="preserve"><value>Replace existing files</value></data>
+  <data name="SettingsOverwriteSkip.Content" xml:space="preserve"><value>Skip existing files</value></data>
+  <data name="SettingsOverwriteRename.Content" xml:space="preserve"><value>Auto rename</value></data>
+  <data name="SettingsOpenFolder.Header" xml:space="preserve"><value>Open the target folder after extraction</value></data>
+  <data name="SettingsSplitDest.Header" xml:space="preserve"><value>Extract split volumes into separate folders</value></data>
+  <data name="SettingsSystemTitle.Text" xml:space="preserve"><value>Integration</value></data>
 </root>
