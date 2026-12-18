@@ -7,264 +7,552 @@ using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
-// Probe: does the Windows 11 context menu for packaged apps show the NanaZip group?
-// Opens Explorer on a temp folder, right-clicks a file and dumps the UIA tree.
-var folderArg = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
-var folder = folderArg ?? Path.Combine(Path.GetTempPath(), "nanazip_ctxprobe");
-Directory.CreateDirectory(folder);
-File.WriteAllText(Path.Combine(folder, "nanazip_probe.txt"), "probe");
-File.WriteAllText(Path.Combine(folder, "nanazip_probe.zip"), "probe");
+// ============================================================
+// NanaZip shell probe (FlaUI/UIA3). Three modes:
+//
+//   --spy <exe> [args...] [--click <buttonName>]
+//       Launches the shell with a command contract and records every window
+//       it shows, so we can assert "one operation window, no main window".
+//
+//   --ctx <path> --menu <textPrefix> [--shot]
+//       Right-clicks a real file in File Explorer, walks the NanaZip group of
+//       the Windows 11 context menu and invokes the matching command - the
+//       exact path a user takes - then spies on the shell process it starts.
+//
+//   (default)
+//       Right-click dump of the context menu UIA tree.
+// ============================================================
 
-var title = Path.GetFileName(folder.TrimEnd('\\'));
-Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
+var mode = args.Length > 0 && args[0].StartsWith("--", StringComparison.Ordinal)
+    ? args[0]
+    : "dump";
 
-using var automation = new UIA3Automation();
-AutomationElement? window = null;
-for (var i = 0; i < 40 && window is null; i++)
+string? Option(string name)
 {
-    Thread.Sleep(500);
-    window = automation.GetDesktop().FindAllChildren()
-        .FirstOrDefault(w => w.Name.Contains(title, StringComparison.OrdinalIgnoreCase)
-                             && w.ControlType == ControlType.Window);
+    var index = Array.IndexOf(args, name);
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
 }
-if (window is null)
+
+if (mode == "--spy")
 {
-    Console.WriteLine("FAIL: explorer window not found; top-level windows:");
-    foreach (var w in automation.GetDesktop().FindAllChildren())
+    return Spy.Run(args[1], BuildLaunchArguments(args, 2), Option("--click"), args.Contains("--shot"));
+}
+
+if (mode == "--ctx")
+{
+    return Ctx.Run(Option("--ctx") ?? throw new ArgumentException("--ctx <path> required"),
+        Option("--menu") ?? throw new ArgumentException("--menu <text> required"),
+        args.Contains("--shot"));
+}
+
+return Dump.Run();
+
+static List<string> BuildLaunchArguments(string[] argv, int start)
+{
+    var result = new List<string>();
+    for (var i = start; i < argv.Length; ++i)
     {
-        Console.WriteLine($"  {w.ControlType} | {w.Name} | {w.ClassName}");
-    }
-    return 1;
-}
-Console.WriteLine($"window: {window.Name} {window.BoundingRectangle}");
-window.SetForeground();
-Thread.Sleep(500);
-
-AutomationElement? item = null;
-for (var i = 0; i < 20 && item is null; i++)
-{
-    var matches = window.FindAllDescendants(cf => cf.ByName("nanazip_probe.txt"));
-    foreach (var m in matches)
-    {
-        Console.WriteLine($"match: type={m.ControlType} name={m.Name} rect={m.BoundingRectangle}");
-    }
-    item = matches.FirstOrDefault(m => m.ControlType == ControlType.ListItem || m.ControlType == ControlType.DataItem)
-           ?? matches.FirstOrDefault();
-    if (item is null)
-    {
-        Thread.Sleep(500);
-    }
-}
-if (item is null)
-{
-    Console.WriteLine("FAIL: file item not found");
-    return 1;
-}
-
-var point = item.GetClickablePoint();
-Console.WriteLine($"right-click at {point}");
-Mouse.MoveTo(point);
-Mouse.RightClick(point);
-Thread.Sleep(1500);
-
-var shot = Path.Combine(Path.GetTempPath(), "ctxprobe_menu.png");
-try
-{
-    window.Capture().Save(shot);
-    Console.WriteLine("shot: " + shot);
-}
-catch (Exception ex)
-{
-    Console.WriteLine("shot fail: " + ex.Message);
-}
-
-var desktop = automation.GetDesktop();
-foreach (var child in desktop.FindAllChildren())
-{
-    Console.WriteLine($"top: {child.ControlType} | {child.Name} | {child.ClassName} | {child.BoundingRectangle}");
-}
-
-var all = desktop.FindAllDescendants();
-Console.WriteLine("total descendants: " + all.Length);
-var sb = new StringBuilder();
-foreach (var e in all)
-{
-    try
-    {
-        var name = e.Name;
-        if (name.Length == 0)
+        if (argv[i] is "--shot" or "--click")
         {
+            ++i;
             continue;
         }
-        sb.AppendLine($"{e.ControlType}\t{name.Replace('\n', ' ')}\t{e.ClassName}");
-        if (name.Contains("NanaZip", StringComparison.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"HIT: {e.ControlType} | {name} | {e.ClassName}");
-        }
+
+        result.Add(argv[i]);
     }
-    catch
-    {
-        // element vanished
-    }
+
+    return result;
 }
 
-File.WriteAllText(Path.Combine(Path.GetTempPath(), "ctxprobe_tree.txt"), sb.ToString());
-Console.WriteLine("tree: " + Path.Combine(Path.GetTempPath(), "ctxprobe_tree.txt"));
-
-// Hover the NanaZip root item and inspect the submenu it exposes.
-var nz = all.FirstOrDefault(e =>
+/// <summary>Window recorder for one shell process.</summary>
+static class Spy
 {
-    try
+    public static int Run(string exe, IReadOnlyList<string> arguments, string? clickName, bool shots)
     {
-        return e.ControlType == ControlType.MenuItem
-               && e.Name.Contains("NanaZip", StringComparison.OrdinalIgnoreCase);
-    }
-    catch
-    {
-        return false;
-    }
-});
-if (nz is not null)
-{
-    var r = nz.BoundingRectangle;
-    Console.WriteLine($"nz item: {nz.Name} rect={r}");
-    var expanded = false;
-    try
-    {
-        var ec = nz.Patterns.ExpandCollapse.PatternOrDefault;
-        Console.WriteLine("ExpandCollapse supported: " + (ec is not null));
-        if (ec is not null)
+        var startInfo = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var argument in arguments)
         {
-            ec.Expand();
-            expanded = true;
-            Console.WriteLine("expanded via ExpandCollapse pattern");
+            startInfo.ArgumentList.Add(argument);
         }
+
+        using var process = Process.Start(startInfo)!;
+        var result = Watch(process, clickName, shots);
+        result.Print();
+        return 0;
     }
-    catch (Exception ex)
+
+    public sealed record SpyResult(
+        int ExitCode,
+        int MaxParallel,
+        List<string> Windows,
+        List<string> Percents,
+        List<string> Statuses,
+        List<string> Timeline)
     {
-        Console.WriteLine("expand pattern fail: " + ex.Message);
-    }
-    if (!expanded)
-    {
-        var inv = nz.Patterns.Invoke.PatternOrDefault;
-        Console.WriteLine("Invoke supported: " + (inv is not null));
-        if (inv is not null)
+        public void Print()
         {
-            try
+            Console.WriteLine($"EXITCODE: {this.ExitCode}");
+            Console.WriteLine($"MAX-PARALLEL-WINDOWS: {this.MaxParallel}");
+            Console.WriteLine($"DISTINCT-WINDOWS: {this.Windows.Count}");
+            foreach (var window in this.Windows)
             {
-                inv.Invoke();
-                expanded = true;
-                Console.WriteLine("invoked via Invoke pattern");
+                Console.WriteLine($"  WINDOW: '{window}'");
             }
-            catch (Exception ex)
+
+            Console.WriteLine($"PERCENTS: {string.Join(", ", this.Percents)}");
+            Console.WriteLine($"STATUS-TEXTS: {string.Join(" | ", this.Statuses)}");
+            Console.WriteLine("TIMELINE:");
+            foreach (var line in this.Timeline)
             {
-                Console.WriteLine("invoke fail: " + ex.Message);
+                Console.WriteLine("  " + line);
             }
         }
     }
-    if (!expanded)
-    {
-        Mouse.MoveTo((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
-        Thread.Sleep(300);
-        Mouse.LeftClick(new System.Drawing.Point((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2)));
-        Console.WriteLine("clicked nz item via mouse");
-    }
-    Thread.Sleep(1800);
 
-    try
+    /// <summary>Records windows of the given process until it exits.</summary>
+    public static SpyResult Watch(Process process, string? clickName, bool shots)
     {
-        Capture.MainScreen().ToFile(Path.Combine(Path.GetTempPath(), "ctxprobe_submenu.png"));
-        Console.WriteLine("shot2: " + Path.Combine(Path.GetTempPath(), "ctxprobe_submenu.png"));
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine("shot2 fail: " + ex.Message);
+        using var automation = new UIA3Automation();
+        var windows = new List<string>();
+        var percents = new List<string>();
+        var statuses = new List<string>();
+        var timeline = new List<string>();
+        var maxParallel = 0;
+        var clicked = false;
+        var clock = Stopwatch.StartNew();
+        while (!process.HasExited && clock.Elapsed < TimeSpan.FromMinutes(3))
+        {
+            var visible = new List<string>();
+            AutomationElement? tracked = null;
+            foreach (var candidate in automation.GetDesktop().FindAllChildren())
+            {
+                try
+                {
+                    if (candidate.Properties.ProcessId.ValueOrDefault != process.Id)
+                    {
+                        continue;
+                    }
+
+                    visible.Add(candidate.Name);
+                    tracked ??= candidate;
+                }
+                catch
+                {
+                    // window vanished while enumerating
+                }
+            }
+
+            maxParallel = Math.Max(maxParallel, visible.Count);
+            foreach (var name in visible)
+            {
+                var entry = $"{clock.Elapsed.TotalSeconds,5:0.0}s  {name}";
+                if (!timeline.Contains(entry))
+                {
+                    timeline.Add(entry);
+                }
+
+                if (!windows.Contains(name))
+                {
+                    windows.Add(name);
+                }
+            }
+
+            if (tracked is not null)
+            {
+                ReadTexts(tracked, percents, statuses);
+                if (clickName is not null && !clicked)
+                {
+                    clicked = TryClick(tracked, clickName);
+                }
+
+                if (shots && visible.Count > 0 && clock.Elapsed.TotalSeconds > 1.5)
+                {
+                    try
+                    {
+                        tracked.Capture().Save(
+                            Path.Combine(Path.GetTempPath(), $"spy_shot{(int)(clock.Elapsed.TotalSeconds * 2):000}.png"));
+                    }
+                    catch
+                    {
+                        // best effort
+                    }
+                }
+            }
+
+            Thread.Sleep(120);
+        }
+
+        if (!process.HasExited)
+        {
+            Console.WriteLine("TIMEOUT: window still open, closing it");
+            try { process.Kill(true); } catch { /* already gone */ }
+            process.WaitForExit(5000);
+        }
+
+        var exitCode = -1;
+        try
+        {
+            exitCode = process.HasExited ? process.ExitCode : -1;
+        }
+        catch
+        {
+            // process was not started by us; exit code unavailable
+        }
+
+        return new SpyResult(
+            exitCode,
+            maxParallel,
+            windows,
+            percents,
+            statuses,
+            timeline);
     }
 
-    var all2 = desktop.FindAllDescendants();
-    Console.WriteLine("after hover descendants: " + all2.Length);
-    var sb2 = new StringBuilder();
-    foreach (var e in all2)
+    private static void ReadTexts(
+        AutomationElement window,
+        List<string> percents,
+        List<string> statuses)
     {
         try
         {
-            var name = e.Name;
-            if (name.Length == 0)
+            foreach (var text in window.FindAllDescendants())
             {
-                continue;
-            }
-            sb2.AppendLine($"{e.ControlType}\t{name.Replace('\n', ' ')}\t{e.ClassName}");
-            if (e.ControlType == ControlType.MenuItem)
-            {
-                Console.WriteLine($"MI: {name}");
+                string name;
+                try
+                {
+                    name = text.Name;
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                if (name.EndsWith('%') && int.TryParse(name.TrimEnd('%'), out _))
+                {
+                    if (!percents.Contains(name))
+                    {
+                        percents.Add(name);
+                    }
+                }
+                else if (!statuses.Contains(name))
+                {
+                    statuses.Add(name);
+                }
             }
         }
         catch
         {
-            // element vanished
+            // tree changed under us
         }
     }
 
-    File.WriteAllText(Path.Combine(Path.GetTempPath(), "ctxprobe_tree_sub.txt"), sb2.ToString());
-    Console.WriteLine("tree2: " + Path.Combine(Path.GetTempPath(), "ctxprobe_tree_sub.txt"));
-
-    if (args.Contains("--invoke"))
+    private static bool TryClick(AutomationElement window, string clickName)
     {
-        var addItem = all2.FirstOrDefault(e =>
+        try
         {
-            try
-            {
-                return e.ControlType == ControlType.MenuItem
-                       && e.Name.StartsWith("Add to archive", StringComparison.OrdinalIgnoreCase);
-            }
-            catch
+            var button = window.FindFirstDescendant(cf => cf.ByName(clickName));
+            if (button is null)
             {
                 return false;
             }
-        });
-        if (addItem is not null)
-        {
-            Console.WriteLine("invoking: " + addItem.Name);
-            var invPattern = addItem.Patterns.Invoke.PatternOrDefault;
-            if (invPattern is not null)
+
+            Console.WriteLine($"CLICK: '{clickName}' type={button.ControlType}");
+            var invoke = button.Patterns.Invoke.PatternOrDefault;
+            if (invoke is not null)
             {
-                invPattern.Invoke();
+                invoke.Invoke();
+                return true;
             }
-            else
-            {
-                var p = addItem.GetClickablePoint();
-                Mouse.LeftClick(p);
-            }
-            Thread.Sleep(4000);
-            foreach (var proc in Process.GetProcessesByName("NanaZip.WinUI.Shell"))
-            {
-                Console.WriteLine($"SHELLPROC {proc.Id} title='{proc.MainWindowTitle}' responding={proc.Responding}");
-            }
-            try
-            {
-                Capture.MainScreen().ToFile(Path.Combine(Path.GetTempPath(), "ctxprobe_invoked.png"));
-                Console.WriteLine("shot3: " + Path.Combine(Path.GetTempPath(), "ctxprobe_invoked.png"));
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("shot3 fail: " + ex.Message);
-            }
+
+            Mouse.LeftClick(button.GetClickablePoint());
+            return true;
         }
-        else
+        catch (Exception error)
         {
-            Console.WriteLine("addItem not found");
+            Console.WriteLine("CLICK-ERROR: " + error.Message);
+            return false;
         }
     }
 }
 
-Keyboard.Press(VirtualKeyShort.ESCAPE);
-Thread.Sleep(300);
-try
+/// <summary>Drives the real Explorer context menu end to end.</summary>
+static class Ctx
 {
-    window.Patterns.Window.Pattern.Close();
+    public static int Run(string targetPath, string menuPrefix, bool shots)
+    {
+        var full = Path.GetFullPath(targetPath);
+        if (!File.Exists(full) && !Directory.Exists(full))
+        {
+            Console.Error.WriteLine($"FAIL: target not found: {full}");
+            return 2;
+        }
+
+        var folder = File.Exists(full)
+            ? Path.GetDirectoryName(full)!
+            : Path.GetDirectoryName(full.TrimEnd('\\'))!;
+        var leaf = Path.GetFileName(full.TrimEnd('\\'));
+        var folderName = Path.GetFileName(folder);
+
+        // 关掉同一目录下已存在的资源管理器窗口，避免命中过期窗口。
+        try
+        {
+            var shellWindows = (dynamic)Activator.CreateInstance(
+                Type.GetTypeFromProgID("Shell.Application")!)!;
+            foreach (var existing in shellWindows.Windows())
+            {
+                try
+                {
+                    string url = existing.LocationURL;
+                    if (!string.IsNullOrEmpty(url)
+                        && url.Replace('/', '\\').Contains(folder.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase))
+                    {
+                        existing.Quit();
+                    }
+                }
+                catch
+                {
+                    // window already closed
+                }
+            }
+        }
+        catch
+        {
+            // no shell automation available; ignore
+        }
+
+        Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
+
+        using var automation = new UIA3Automation();
+        AutomationElement? window = null;
+        for (var i = 0; i < 40 && window is null; i++)
+        {
+            Thread.Sleep(400);
+            window = automation.GetDesktop().FindAllChildren()
+                .FirstOrDefault(candidate =>
+                {
+                    try
+                    {
+                        return candidate.ControlType == ControlType.Window
+                               && candidate.ClassName == "CabinetWClass"
+                               && candidate.Name.Contains(folderName, StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch
+                    {
+                        return false;
+                    }
+                });
+        }
+
+        if (window is null)
+        {
+            Console.Error.WriteLine("FAIL: explorer window not found");
+            return 2;
+        }
+
+        window.SetForeground();
+        Thread.Sleep(600);
+
+        AutomationElement? item = null;
+        for (var i = 0; i < 25 && item is null; i++)
+        {
+            var matches = window.FindAllDescendants(cf => cf.ByName(leaf));
+            item = matches.FirstOrDefault(m => m.ControlType is ControlType.ListItem or ControlType.DataItem);
+            Thread.Sleep(matches.Length == 0 ? 400 : 100);
+        }
+
+        if (item is null)
+        {
+            Console.Error.WriteLine("FAIL: item not found in Explorer: " + leaf);
+            return 2;
+        }
+
+        var point = item.GetClickablePoint();
+        Mouse.MoveTo(point);
+        Mouse.RightClick(point);
+        Thread.Sleep(1400);
+
+        var desktop = automation.GetDesktop();
+        var root = desktop.FindAllDescendants()
+            .FirstOrDefault(e =>
+            {
+                try
+                {
+                    return e.ControlType == ControlType.MenuItem
+                           && e.Name.Contains("NanaZip", StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    return false;
+                }
+            });
+        if (root is null)
+        {
+            Console.Error.WriteLine("FAIL: NanaZip group missing from the context menu");
+            Console.Error.WriteLine("MENU-ITEMS-DUMP:");
+            foreach (var element in desktop.FindAllDescendants())
+            {
+                try
+                {
+                    if (element.ControlType == ControlType.MenuItem)
+                    {
+                        Console.Error.WriteLine($"  [{element.ClassName}] {element.Name}");
+                    }
+                }
+                catch
+                {
+                    // vanished
+                }
+            }
+
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            return 1;
+        }
+
+        root.Patterns.ExpandCollapse.PatternOrDefault?.Expand();
+        Thread.Sleep(1200);
+
+        var candidates = desktop.FindAllDescendants()
+            .Where(e =>
+            {
+                try
+                {
+                    return e.ControlType == ControlType.MenuItem
+                           && e.Name.StartsWith(menuPrefix, StringComparison.Ordinal)
+                           && !e.Name.Contains("NanaZip", StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    return false;
+                }
+            })
+            .ToList();
+        var command = candidates.FirstOrDefault(e => e.Name == menuPrefix) ?? candidates.FirstOrDefault();
+        if (command is null)
+        {
+            Console.Error.WriteLine($"FAIL: menu command '{menuPrefix}' not found");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            return 1;
+        }
+
+        Console.WriteLine($"INVOKE: {command.Name}");
+        command.Patterns.Invoke.PatternOrDefault?.Invoke();
+
+        // Wait for the shell the shell extension starts, then follow it to exit.
+        Process? shell = null;
+        for (var i = 0; i < 40 && shell is null; i++)
+        {
+            Thread.Sleep(250);
+            shell = Process.GetProcessesByName("NanaZip.WinUI.Shell")
+                .OrderByDescending(candidate => candidate.StartTime)
+                .FirstOrDefault();
+        }
+
+        if (shell is null)
+        {
+            Console.Error.WriteLine("FAIL: shell process never started (classic fallback?)");
+            return 1;
+        }
+
+        Console.WriteLine($"SHELL: pid={shell.Id}");
+        var result = Spy.Watch(shell, null, shots);
+        result.Print();
+        return result.ExitCode == 0 ? 0 : 1;
+    }
 }
-catch
+
+/// <summary>Dumps the context menu UIA tree (diagnostics).</summary>
+static class Dump
 {
-    // best effort
+    public static int Run()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nanazip_ctxprobe");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "nanazip_probe.txt"), "probe");
+        File.WriteAllText(Path.Combine(folder, "nanazip_probe.zip"), "probe");
+        var title = Path.GetFileName(folder);
+        Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
+
+        using var automation = new UIA3Automation();
+        AutomationElement? window = null;
+        for (var i = 0; i < 40 && window is null; i++)
+        {
+            Thread.Sleep(500);
+            window = automation.GetDesktop().FindAllChildren()
+                .FirstOrDefault(w => w.Name.Contains(title, StringComparison.OrdinalIgnoreCase)
+                                     && w.ControlType == ControlType.Window);
+        }
+
+        if (window is null)
+        {
+            Console.WriteLine("FAIL: explorer window not found");
+            return 1;
+        }
+
+        window.SetForeground();
+        Thread.Sleep(500);
+        AutomationElement? item = null;
+        for (var i = 0; i < 20 && item is null; i++)
+        {
+            item = window.FindAllDescendants(cf => cf.ByName("nanazip_probe.txt"))
+                .FirstOrDefault(m => m.ControlType is ControlType.ListItem or ControlType.DataItem);
+            Thread.Sleep(200);
+        }
+
+        if (item is null)
+        {
+            Console.WriteLine("FAIL: file item not found");
+            return 1;
+        }
+
+        var point = item.GetClickablePoint();
+        Mouse.MoveTo(point);
+        Mouse.RightClick(point);
+        Thread.Sleep(1500);
+
+        var desktop = automation.GetDesktop();
+        var root = desktop.FindAllDescendants()
+            .FirstOrDefault(e =>
+            {
+                try
+                {
+                    return e.ControlType == ControlType.MenuItem
+                           && e.Name.Contains("NanaZip", StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    return false;
+                }
+            });
+        root?.Patterns.ExpandCollapse.PatternOrDefault?.Expand();
+        Thread.Sleep(1200);
+
+        var builder = new StringBuilder();
+        foreach (var element in desktop.FindAllDescendants())
+        {
+            try
+            {
+                if (element.Name.Length == 0)
+                {
+                    continue;
+                }
+
+                builder.AppendLine($"{element.ControlType}\t{element.Name.Replace('\n', ' ')}\t{element.ClassName}");
+            }
+            catch
+            {
+                // vanished
+            }
+        }
+
+        var treePath = Path.Combine(Path.GetTempPath(), "ctxprobe_tree.txt");
+        File.WriteAllText(treePath, builder.ToString());
+        Console.WriteLine("tree: " + treePath);
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        return 0;
+    }
 }
-return 0;

@@ -9,11 +9,19 @@ public sealed record ExtractRequest(
     string ArchivePath,
     string OutputDirectory,
     string? Password,
-    string OverwriteSwitch);
+    string OverwriteSwitch,
+    IReadOnlyList<string>? ArchivePaths = null)
+{
+    /// <summary>All archives to extract (a multi-selection extracts in one run).</summary>
+    public IReadOnlyList<string> Archives =>
+        this.ArchivePaths is { Count: > 0 }
+            ? this.ArchivePaths
+            : new[] { this.ArchivePath };
+}
 
 /// <summary>
-/// Extract dialog (phase 2 rewrite): collects target/overwrite/password and
-/// hands the request back to the caller via ExtractRequested.
+/// Extract dialog (classic "Extract files..." entry): collects target/overwrite/
+/// password and hands the request back to the caller via ExtractRequested.
 /// </summary>
 public sealed partial class ExtractDialogWindow : Window
 {
@@ -22,7 +30,16 @@ public sealed partial class ExtractDialogWindow : Window
     /// <summary>Raised once when the user confirms the dialog.</summary>
     public event Action<ExtractRequest>? ExtractRequested;
 
+    private readonly IReadOnlyList<string> _archives;
+
     public ExtractDialogWindow(string archivePath, string? outputDirectory = null)
+        : this(new[] { archivePath }, outputDirectory)
+    {
+    }
+
+    public ExtractDialogWindow(
+        IReadOnlyList<string> archives,
+        string? outputDirectory = null)
     {
         this.InitializeComponent();
         this.Title = "解压 - NanaZip";
@@ -34,15 +51,20 @@ public sealed partial class ExtractDialogWindow : Window
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 520, Height = 460 });
         }
 
-        this._archivePath = archivePath;
-        this.ArchiveBox.Text = archivePath;
+        this._archives = archives;
+        var first = archives.Count > 0 ? archives[0] : string.Empty;
+        this.ArchiveBox.Text = archives.Count > 1
+            ? $"{first} 等 {archives.Count} 个压缩包"
+            : first;
+
+        var anchorDirectory = Path.GetDirectoryName(first);
         this.OutputDirBox.Text = outputDirectory
             ?? Path.Combine(
-                Path.GetDirectoryName(archivePath) ?? ".",
-                Path.GetFileNameWithoutExtension(archivePath));
-    }
+                string.IsNullOrEmpty(anchorDirectory) ? "." : anchorDirectory,
+                Path.GetFileNameWithoutExtension(first));
 
-    private readonly string _archivePath;
+        App.TrackCommandWindow(this);
+    }
 
     private void ExtractClick(object sender, RoutedEventArgs e)
     {
@@ -54,11 +76,13 @@ public sealed partial class ExtractDialogWindow : Window
         }
 
         var password = this.PasswordInput.Password;
+        var first = this._archives.Count > 0 ? this._archives[0] : string.Empty;
         this.ExtractRequested?.Invoke(new ExtractRequest(
-            this._archivePath,
+            first,
             outputDirectory,
             string.IsNullOrEmpty(password) ? null : password,
-            OverwriteSwitches[this.OverwriteCombo.SelectedIndex]));
+            OverwriteSwitches[this.OverwriteCombo.SelectedIndex],
+            this._archives));
         this.Close();
     }
 

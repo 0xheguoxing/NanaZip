@@ -40,6 +40,7 @@ public sealed partial class CompressDialogWindow : Window
             this.AppWindow.SetIcon(Path.Combine(
                 AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 520, Height = 520 });
+            App.TrackCommandWindow(this);
         }
 
         this._inputs = inputs;

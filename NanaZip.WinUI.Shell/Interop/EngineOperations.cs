@@ -27,7 +27,8 @@ public static class EngineOperations
         bool encryptNames = false,
         bool solid = true)
     {
-        var args = $"a -t{format} -mx={Math.Clamp(level, 0, 9)} -y";
+        // -bsp1: 把百分比进度写到 stdout，否则重定向输出时引擎不报进度
+        var args = $"a -t{format} -mx={Math.Clamp(level, 0, 9)} -y -bsp1";
         if (format == "7z" && solid)
         {
             args += " -ms=on";
@@ -57,7 +58,7 @@ public static class EngineOperations
         string? password = null,
         string overwriteSwitch = "-y")
     {
-        var args = $"x {overwriteSwitch} -o\"{outputDirectory}\"";
+        var args = $"x -bsp1 {overwriteSwitch} -o\"{outputDirectory}\"";
         if (!string.IsNullOrEmpty(password))
         {
             args += $" -p{password}";
@@ -75,13 +76,32 @@ public static class EngineOperations
         string? password = null)
     {
         // 7z 语法: x [switches] <archive> <include masks...>
-        var args = $"x -y -o\"{outputDirectory}\"";
+        var args = $"x -bsp1 -y -o\"{outputDirectory}\"";
         if (!string.IsNullOrEmpty(password))
         {
             args += $" -p{password}";
         }
 
         args += $" \"{archivePath}\" \"{entryPath}\"";
+        return args;
+    }
+
+    /// <summary>Archive integrity test (t command).</summary>
+    public static string BuildTestArgs(
+        IReadOnlyList<string> archivePaths,
+        string? password = null)
+    {
+        var args = "t -bsp1 -y";
+        if (!string.IsNullOrEmpty(password))
+        {
+            args += $" -p{password}";
+        }
+
+        foreach (var archive in archivePaths)
+        {
+            args += $" \"{archive}\"";
+        }
+
         return args;
     }
 
@@ -116,7 +136,8 @@ public static class EngineOperations
         string workDirectory,
         Action<int>? reportPercent,
         Action<string>? reportStatus,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<string>? reportItem = null)
     {
         var psi = new ProcessStartInfo
         {
@@ -129,6 +150,9 @@ public static class EngineOperations
             RedirectStandardError = true,
             // 关闭 stdin: 加密包若无密码会提示输入, 立即 EOF 失败而非挂起
             RedirectStandardInput = true,
+            // 引擎按 UTF-8 输出进度行（含条目路径），避免中文条目别名乱码
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
         };
         using var process = new Process { StartInfo = psi };
         var output = new StringBuilder();
@@ -144,10 +168,14 @@ public static class EngineOperations
                 output.AppendLine(e.Data);
             }
 
-            var percent = TryParsePercent(e.Data);
+            var (percent, item) = TryParseProgress(e.Data);
             if (percent is not null)
             {
                 reportPercent?.Invoke(percent.Value);
+                if (item is not null)
+                {
+                    reportItem?.Invoke(item);
+                }
             }
         };
         process.ErrorDataReceived += (sender, e) =>
@@ -194,8 +222,11 @@ public static class EngineOperations
             text.Length > 600 ? text[^600..] : text);
     }
 
-    /// <summary>Parses leading "NN%" progress lines from the 7z console output.</summary>
-    private static int? TryParsePercent(string line)
+    /// <summary>
+    /// Parses a 7z progress line (" 55% 12 - path\to\file" / "100%") into the
+    /// percentage plus the item name the engine is working on.
+    /// </summary>
+    private static (int? Percent, string? Item) TryParseProgress(string line)
     {
         var t = line.TrimStart();
         var i = 0;
@@ -206,9 +237,13 @@ public static class EngineOperations
 
         if (i > 0 && i < t.Length && t[i] == '%' && int.TryParse(t[..i], out var value))
         {
-            return value;
+            // 形如 " 55% 12 - 1210\a.zip"：取破折号之后的条目名
+            var rest = t[(i + 1)..].TrimStart();
+            var dash = rest.IndexOf(" - ", StringComparison.Ordinal);
+            var item = dash >= 0 ? rest[(dash + 3)..].Trim() : null;
+            return (value, string.IsNullOrEmpty(item) ? null : item);
         }
 
-        return null;
+        return (null, null);
     }
 }

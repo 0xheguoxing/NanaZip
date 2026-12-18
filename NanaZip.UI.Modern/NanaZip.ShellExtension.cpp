@@ -1,4 +1,4 @@
-/*
+﻿/*
  * PROJECT:    NanaZip
  * FILE:       NanaZip.ShellExtension.cpp
  * PURPOSE:    Implementation for NanaZip Shell Extension
@@ -210,13 +210,56 @@ namespace
         NWindows::MyCreateProcess(GetWinUIShellPath(), params);
     }
 
+    // 7-Zip 自带的 GetQuotedString 只是简单地加一对引号，遇到以反斜杠
+    // 结尾的目录（如 "C:\dir\"）会把闭合引号转义掉，命令行解析后参数末尾
+    // 会多出一个引号。这里按 CommandLineToArgvW 的规则正确转义。
+    static UString GetQuotedArg(const UString& s)
+    {
+        UString result(L'\"');
+        for (unsigned i = 0; i < s.Len(); ++i)
+        {
+            const wchar_t c = s[i];
+            if (c == L'\\')
+            {
+                result += c;
+            }
+            else if (c == L'\"')
+            {
+                result += L'\\';
+                result += L'\"';
+            }
+            else
+            {
+                result += c;
+            }
+        }
+
+        unsigned trailingBackslashes = 0;
+        for (unsigned i = result.Len(); i > 1; --i)
+        {
+            if (result[i - 1] != L'\\')
+            {
+                break;
+            }
+            ++trailingBackslashes;
+        }
+
+        for (unsigned i = 0; i < trailingBackslashes; ++i)
+        {
+            result += L'\\';
+        }
+
+        result += L'\"';
+        return result;
+    }
+
     static UString BuildQuotedList(const UStringVector& paths)
     {
         UString s;
         for (unsigned i = 0; i < paths.Size(); ++i)
         {
             s += L' ';
-            s += GetQuotedString(paths[i].Ptr());
+            s += GetQuotedArg(paths[i].Ptr());
         }
         return s;
     }
@@ -485,13 +528,13 @@ namespace NanaZip::ShellExtension
                 if (UseWinUIShell)
                 {
                     UString params(L"--open ");
-                    params += GetQuotedString(FilePaths[0].c_str());
+                    params += GetQuotedArg(FilePaths[0].c_str());
                     LaunchWinUIShell(params);
                     break;
                 }
 
                 UString params;
-                params = GetQuotedString(FilePaths[0].c_str());
+                params = GetQuotedArg(FilePaths[0].c_str());
                 NWindows::MyCreateProcess(::GetNanaZipPath(), params);
 
                 break;
@@ -533,20 +576,27 @@ namespace NanaZip::ShellExtension
 
                 if (UseWinUIShell)
                 {
-                    if (this->m_CommandID == CommandID::ExtractTo)
-                    {
-                        UString params(L"--extract-dialog --archive");
-                        params += BuildQuotedList(FileNames);
-                        params += L" --default-dir ";
-                        params += GetQuotedString(Folder.c_str());
-                        LaunchWinUIShell(params);
-                    }
-                    else
+                    // Classic interaction is kept: only "Extract files..."
+                    // opens the parameter dialog. Extract Here / Extract Here
+                    // (Smart) / Extract to <folder> run straight away and show
+                    // nothing but the single progress window.
+                    if (this->m_CommandID == CommandID::Extract)
                     {
                         UString params(L"--extract-dialog --archive");
                         params += BuildQuotedList(FileNames);
                         LaunchWinUIShell(params);
+                        break;
                     }
+
+                    UString params(L"--extract --archive");
+                    params += BuildQuotedList(FileNames);
+                    params += L" --out ";
+                    params += GetQuotedArg(Folder.c_str());
+                    if (this->m_CommandID == CommandID::ExtractHereSmart)
+                    {
+                        params += L" --smart";
+                    }
+                    LaunchWinUIShell(params);
                     break;
                 }
 
@@ -585,7 +635,7 @@ namespace NanaZip::ShellExtension
                     std::wstring target = BaseFolder + L"\\" +
                         (isZip ? ArchiveNameZip : ArchiveName7z);
                     UString params(L"--compress --archive ");
-                    params += GetQuotedString(target.c_str());
+                    params += GetQuotedArg(target.c_str());
                     params += L" --format ";
                     params += (isZip ? L"zip" : L"7z");
                     params += L" --input";

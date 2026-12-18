@@ -23,6 +23,7 @@ public sealed partial class InfoWindow : Window
             this.AppWindow.SetIcon(Path.Combine(
                 AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 520, Height = 320 });
+            App.TrackCommandWindow(this);
         }
 
         this.PathText.Text = archivePath;

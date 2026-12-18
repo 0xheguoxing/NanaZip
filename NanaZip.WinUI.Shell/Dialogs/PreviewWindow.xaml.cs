@@ -29,6 +29,8 @@ public sealed partial class PreviewWindow : Window
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 760, Height = 560 });
         }
 
+        App.TrackCommandWindow(this);
+
         this.TitleText.Text = entryName;
         var extension = Path.GetExtension(filePath);
         if (ImageExtensions.Contains(extension))
@@ -56,6 +58,35 @@ public sealed partial class PreviewWindow : Window
             this.HexBox.Text = BuildHexDump(preview, bytes.Length);
         }
     }
+
+    /// <summary>
+    /// Plain-text result window (classic hash/checksum output, error details).
+    /// The input is already rendered text, not a file path.
+    /// </summary>
+    private PreviewWindow(string title, string text, bool textContent)
+    {
+        this.InitializeComponent();
+        this.Title = $"{title} - NanaZip";
+        this.SystemBackdrop = new MicaBackdrop();
+        if (this.AppWindow is not null)
+        {
+            this.AppWindow.SetIcon(Path.Combine(
+                AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 760, Height = 520 });
+        }
+
+        App.TrackCommandWindow(this);
+
+        this.TitleText.Text = title;
+        this.ImageView.Visibility = Visibility.Collapsed;
+        this.HexBox.Visibility = Visibility.Collapsed;
+        this.TextBox.Visibility = Visibility.Visible;
+        this.TextBox.Text = textContent ? text : string.Empty;
+    }
+
+    /// <summary>Creates a window that displays the given text as-is.</summary>
+    public static PreviewWindow FromText(string title, string text) =>
+        new(title, text, true);
 
     /// <summary>Heuristic: no NUL bytes within the sampled range means text.</summary>
     private static bool LooksLikeText(byte[] bytes)

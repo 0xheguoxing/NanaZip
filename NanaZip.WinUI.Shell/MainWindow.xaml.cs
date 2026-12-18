@@ -225,8 +225,8 @@ public sealed partial class MainWindow : Window
             var browseDialog = new Dialogs.CompressDialogWindow(
                 selected.ToArray(),
                 Path.Combine(anchorDirectory, "archive.7z"));
-            browseDialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
-                () => this.RunCompression(request));
+            browseDialog.CompressRequested += request => this.DispatchOperation(
+                () => this.RunCompressionAsync(request));
             browseDialog.Activate();
             return;
         }
@@ -239,8 +239,8 @@ public sealed partial class MainWindow : Window
             new[] { EngineLauncher.EnsureSamples() },
             this._lastArchivePath ?? EngineLauncher.DefaultCompressOutput,
             hint);
-        dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
-            () => this.RunCompression(request));
+        dialog.CompressRequested += request => this.DispatchOperation(
+            () => this.RunCompressionAsync(request));
         dialog.Activate();
     }
 
@@ -254,18 +254,44 @@ public sealed partial class MainWindow : Window
         var dialog = new Dialogs.CompressDialogWindow(
             inputs.ToArray(),
             Path.Combine(anchorDirectory, "archive.7z"));
-        dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
-            () => this.RunCompression(request));
+        dialog.CompressRequested += request => this.DispatchOperation(
+            () => this.RunCompressionAsync(request));
         dialog.Activate();
     }
 
     /// <summary>为右键菜单打开解压对话框（阶段 2 WinUI 对话框）。</summary>
-    public void ShowExtractDialogFor(string archivePath, string? outputDirectory = null)
+    public void ShowExtractDialogFor(
+        IReadOnlyList<string> archives,
+        string? outputDirectory = null)
     {
-        var dialog = new Dialogs.ExtractDialogWindow(archivePath, outputDirectory);
-        dialog.ExtractRequested += request => this.DispatcherQueue.TryEnqueue(
-            () => this.RunExtraction(request));
+        var dialog = new Dialogs.ExtractDialogWindow(archives, outputDirectory);
+        dialog.ExtractRequested += request => this.DispatchOperation(
+            () => this.RunExtractionAsync(request));
         dialog.Activate();
+    }
+
+    /// <summary>为右键菜单打开解压对话框（单压缩包重载）。</summary>
+    public void ShowExtractDialogFor(string archivePath, string? outputDirectory = null) =>
+        this.ShowExtractDialogFor(new[] { archivePath }, outputDirectory);
+
+    /// <summary>
+    /// 把「对话框确认后启动的操作」串到 UI 线程，并登记为进行中的工作：
+    /// 无窗口的命令流程要在此保持进程存活，直到进度窗口关闭。
+    /// </summary>
+    private void DispatchOperation(Func<Task> flow)
+    {
+        App.BeginWork();
+        this.DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                await flow();
+            }
+            finally
+            {
+                App.EndWork();
+            }
+        });
     }
 
     /// <summary>校验压缩包完整性（右键「测试压缩包」入口）。</summary>
@@ -274,22 +300,46 @@ public sealed partial class MainWindow : Window
         var engine = EngineLauncher.FindEngine();
         if (engine is null)
         {
-            this.SetStatus("未找到引擎。");
+            this.ReportFailure("未找到引擎，无法测试。");
             return;
         }
 
-        foreach (var archive in archives)
+        // 经典交互：测试也只有一个进度窗口。
+        var progress = new Dialogs.ProgressWindow(
+            "正在测试",
+            archives.Count == 1
+                ? Path.GetFileName(archives[0])
+                : $"{archives.Count} 个压缩包");
+        progress.Activate();
+
+        OperationResult operation;
+        try
         {
-            var operation = await EngineOperations.RunAsync(
+            operation = await EngineOperations.RunAsync(
                 engine,
-                $"t -y \"{archive}\"",
-                Path.GetDirectoryName(archive) ?? ".",
-                null, null, CancellationToken.None);
-            if (!operation.Ok)
-            {
-                this.SetStatus($"测试发现问题：{Path.GetFileName(archive)}（退出码 {operation.ExitCode}）。");
-                return;
-            }
+                EngineOperations.BuildTestArgs(archives),
+                Path.GetDirectoryName(archives[0]) ?? ".",
+                progress.SetProgress,
+                null,
+                progress.Token,
+                progress.SetStatus);
+        }
+        finally
+        {
+            progress.Close();
+        }
+
+        if (operation.Cancelled)
+        {
+            this.SetStatus("测试已取消。");
+            return;
+        }
+
+        if (!operation.Ok)
+        {
+            this.ReportFailure(
+                $"测试发现问题（退出码 {operation.ExitCode}）。{operation.Output}");
+            return;
         }
 
         this.SetStatus($"测试通过：{archives.Count} 个压缩包完整。");
@@ -301,7 +351,7 @@ public sealed partial class MainWindow : Window
         var engine = EngineLauncher.FindEngine();
         if (engine is null)
         {
-            this.SetStatus("未找到引擎。");
+            this.ReportFailure("未找到引擎，无法计算哈希。");
             return;
         }
 
@@ -323,11 +373,12 @@ public sealed partial class MainWindow : Window
             null, null, CancellationToken.None);
         if (!operation.Ok)
         {
-            this.SetStatus($"哈希计算失败（退出码 {operation.ExitCode}）。");
+            this.ReportFailure($"哈希计算失败（退出码 {operation.ExitCode}）。{operation.Output}");
             return;
         }
 
-        new Dialogs.PreviewWindow($"哈希值 ({algorithm})", operation.Output).Activate();
+        this.SetStatus($"哈希计算完成（{algorithm}）。");
+        Dialogs.PreviewWindow.FromText($"哈希值 ({algorithm})", operation.Output).Activate();
     }
 
     /// <summary>执行压缩（对话框确认后的入口，供命令行契约复用）。</summary>
@@ -344,16 +395,28 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>执行解压（对话框确认后的入口，供命令行契约复用）。</summary>
-    public async Task RunExtractionAsync(Dialogs.ExtractRequest request)
+    public async Task RunExtractionAsync(
+        Dialogs.ExtractRequest request,
+        bool smartMode = false)
     {
         try
         {
-            await this.RunExtractionCoreAsync(request);
+            await this.RunExtractionCoreAsync(request, smartMode);
         }
         catch (Exception ex)
         {
-            this.SetStatus($"解压出错：{ex.Message}");
+            this.ReportFailure($"解压出错：{ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Classic error reporting: the operation window closes and a message window
+    /// explains what went wrong (7-Zip behaves the same way).
+    /// </summary>
+    private void ReportFailure(string message)
+    {
+        this.SetStatus(message);
+        Dialogs.PreviewWindow.FromText("NanaZip", message).Activate();
     }
 
     /// <summary>移动：压缩选中项，成功核验后删除原始条目（仅文件系统模式）。</summary>
@@ -388,8 +451,8 @@ public sealed partial class MainWindow : Window
                 Path.Combine(anchorDirectory, $"moved-{DateTime.Now:HHmmss}.7z"),
                 "移动模式：压缩成功并核验后，将删除选中的原始条目。",
                 moveMode: true);
-            dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
-                () => this.RunCompression(request));
+            dialog.CompressRequested += request => this.DispatchOperation(
+                () => this.RunCompressionAsync(request));
             dialog.Activate();
         }
         catch (Exception ex)
@@ -602,31 +665,21 @@ public sealed partial class MainWindow : Window
         this.SetStatus($"已删除 {paths.Count} 项。");
     }
 
-    private async void RunCompression(Dialogs.CompressRequest request)
-    {
-        try
-        {
-            await this.RunCompressionCoreAsync(request);
-        }
-        catch (Exception ex)
-        {
-            this.SetStatus($"压缩出错：{ex.Message}");
-        }
-    }
 
     private async Task RunCompressionCoreAsync(Dialogs.CompressRequest request)
     {
         var engine = EngineLauncher.FindEngine();
         if (engine is null)
         {
-            this.SetStatus("未找到引擎，无法压缩。");
+            this.ReportFailure("未找到引擎，无法压缩。");
             return;
         }
 
-        EngineLauncher.EnsureSamples();
-        var cts = new CancellationTokenSource();
-        var progressWindow = new Dialogs.ProgressWindow(cts);
-        progressWindow.SetTitle("正在压缩");
+        // 经典交互：一次压缩只显示一个进度窗口，结束后直接关闭，
+        // 不再追加「信息」窗口（7-Zip 压缩完就是这么收尾的）。
+        var progressWindow = new Dialogs.ProgressWindow(
+            "正在压缩",
+            $"{Path.GetFileName(request.ArchivePath)}（{request.Format}）");
         progressWindow.Activate();
         var args = EngineOperations.BuildCompressArgs(
             request.ArchivePath,
@@ -635,14 +688,23 @@ public sealed partial class MainWindow : Window
             request.Level,
             request.Password,
             request.EncryptNames);
-        var operation = await EngineOperations.RunAsync(
-            engine,
-            args,
-            Path.GetDirectoryName(request.ArchivePath) ?? ".",
-            progressWindow.SetProgress,
-            null,
-            cts.Token);
-        progressWindow.Close();
+
+        OperationResult operation;
+        try
+        {
+            operation = await EngineOperations.RunAsync(
+                engine,
+                args,
+                Path.GetDirectoryName(request.ArchivePath) ?? ".",
+                progressWindow.SetProgress,
+                null,
+                progressWindow.Token,
+                progressWindow.SetStatus);
+        }
+        finally
+        {
+            progressWindow.Close();
+        }
 
         if (operation.Cancelled)
         {
@@ -652,7 +714,7 @@ public sealed partial class MainWindow : Window
 
         if (!operation.Ok)
         {
-            this.SetStatus($"压缩失败（退出码 {operation.ExitCode}）。");
+            this.ReportFailure($"压缩失败（退出码 {operation.ExitCode}）。{operation.Output}");
             return;
         }
 
@@ -690,7 +752,6 @@ public sealed partial class MainWindow : Window
         }
 
         this.SetStatus($"压缩完成：{request.ArchivePath}（{size} 字节）");
-        new Dialogs.InfoWindow(request.ArchivePath, size, 0).Activate();
     }
 
     private void ExtractToClick(object sender, RoutedEventArgs e)
@@ -702,83 +763,126 @@ public sealed partial class MainWindow : Window
         }
 
         var dialog = new Dialogs.ExtractDialogWindow(this._lastArchivePath);
-        dialog.ExtractRequested += request => this.DispatcherQueue.TryEnqueue(
-            () => this.RunExtraction(request));
+        dialog.ExtractRequested += request => this.DispatchOperation(
+            () => this.RunExtractionAsync(request));
         dialog.Activate();
     }
 
-    private async void RunExtraction(Dialogs.ExtractRequest request)
-    {
-        try
-        {
-            await this.RunExtractionCoreAsync(request);
-        }
-        catch (Exception ex)
-        {
-            this.SetStatus($"解压出错：{ex.Message}");
-        }
-    }
 
-    private async Task RunExtractionCoreAsync(Dialogs.ExtractRequest request)
+    /// <summary>
+    /// Extraction flow. Classic interaction: exactly one progress window for the
+    /// whole run (also across the password retry and multi-archive selections),
+    /// and nothing else afterwards - no result window.
+    /// </summary>
+    private async Task RunExtractionCoreAsync(
+        Dialogs.ExtractRequest request,
+        bool smartMode)
     {
         var engine = EngineLauncher.FindEngine();
         if (engine is null)
         {
-            this.SetStatus("未找到引擎，无法解压。");
+            this.ReportFailure("未找到引擎，无法解压。");
             return;
         }
 
-        Directory.CreateDirectory(request.OutputDirectory);
-        var cts = new CancellationTokenSource();
-        var progressWindow = new Dialogs.ProgressWindow(cts);
-        progressWindow.SetTitle("正在解压");
+        var archives = request.Archives;
+        var progressWindow = new Dialogs.ProgressWindow(
+            "正在解压",
+            archives.Count == 1
+                ? Path.GetFileName(archives[0])
+                : $"{archives.Count} 个压缩包");
         progressWindow.Activate();
-        var args = EngineOperations.BuildExtractArgs(
-            request.ArchivePath, request.OutputDirectory, request.Password, request.OverwriteSwitch);
-        var operation = await EngineOperations.RunAsync(
-            engine, args, request.OutputDirectory, progressWindow.SetProgress, null, cts.Token);
-        progressWindow.Close();
 
-        if (operation.Cancelled)
+        var password = request.Password;
+        var cancelled = false;
+        string? failure = null;
+        try
+        {
+            foreach (var archive in archives)
+            {
+                // 智能解压：每个压缩包解到以自己的名字命名的子目录。
+                var outputDirectory = smartMode
+                    ? Path.Combine(
+                        request.OutputDirectory,
+                        Path.GetFileNameWithoutExtension(archive))
+                    : request.OutputDirectory;
+                Directory.CreateDirectory(outputDirectory);
+                progressWindow.BeginNextArchive(
+                    $"{Path.GetFileName(archive)} → {outputDirectory}");
+
+                var operation = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractArgs(
+                        archive,
+                        outputDirectory,
+                        password,
+                        request.OverwriteSwitch),
+                    outputDirectory,
+                    progressWindow.SetProgress,
+                    null,
+                    progressWindow.Token,
+                    progressWindow.SetStatus);
+
+                // 需要密码时在同一个进度窗口内重试，不新开窗口。
+                if (!operation.Ok
+                    && !operation.Cancelled
+                    && operation.NeedsPassword
+                    && string.IsNullOrEmpty(password))
+                {
+                    progressWindow.SetStatus("需要密码");
+                    var entered = await Dialogs.PasswordDialogWindow.PromptAsync();
+                    if (string.IsNullOrEmpty(entered))
+                    {
+                        failure = "未提供密码，已取消解压。";
+                        break;
+                    }
+
+                    password = entered;
+                    operation = await EngineOperations.RunAsync(
+                        engine,
+                        EngineOperations.BuildExtractArgs(
+                            archive,
+                            outputDirectory,
+                            password,
+                            request.OverwriteSwitch),
+                        outputDirectory,
+                        progressWindow.SetProgress,
+                        null,
+                        progressWindow.Token,
+                        progressWindow.SetStatus);
+                }
+
+                if (operation.Cancelled)
+                {
+                    cancelled = true;
+                    break;
+                }
+
+                if (!operation.Ok)
+                {
+                    failure = $"解压失败（退出码 {operation.ExitCode}）。{operation.Output}";
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            progressWindow.Close();
+        }
+
+        if (cancelled)
         {
             this.SetStatus("解压已取消。");
             return;
         }
 
-        if (!operation.Ok && operation.NeedsPassword)
+        if (failure is not null)
         {
-            this.SetStatus("需要密码。");
-            var password = await Dialogs.PasswordDialogWindow.PromptAsync();
-            if (string.IsNullOrEmpty(password))
-            {
-                this.SetStatus("未提供密码，已取消解压。");
-                return;
-            }
-
-            cts = new CancellationTokenSource();
-            progressWindow = new Dialogs.ProgressWindow(cts);
-            progressWindow.SetTitle("正在解压");
-            progressWindow.Activate();
-            args = EngineOperations.BuildExtractArgs(
-                request.ArchivePath, request.OutputDirectory, password, request.OverwriteSwitch);
-            operation = await EngineOperations.RunAsync(
-                engine, args, request.OutputDirectory, progressWindow.SetProgress, null, cts.Token);
-            progressWindow.Close();
-            if (operation.Cancelled)
-            {
-                this.SetStatus("解压已取消。");
-                return;
-            }
-        }
-
-        if (!operation.Ok)
-        {
-            this.SetStatus($"解压失败（退出码 {operation.ExitCode}）。");
+            this.ReportFailure(failure);
             return;
         }
 
         this.SetStatus($"解压完成：{request.OutputDirectory}");
-        new Dialogs.CopyPathWindow(request.OutputDirectory).Activate();
     }
 
     private async void OpenArchiveClick(object sender, RoutedEventArgs e)
@@ -818,27 +922,27 @@ public sealed partial class MainWindow : Window
 
     private async Task RunSmokeAsync(string[]? inputs = null)
     {
-        var cts = new CancellationTokenSource();
-        var progressWindow = new Dialogs.ProgressWindow(cts);
+        var progressWindow = new Dialogs.ProgressWindow(
+            "正在压缩",
+            inputs is { Length: > 0 } ? Path.GetFileName(inputs[0]) : "示例文件");
         progressWindow.Activate();
 
         var result = await EngineLauncher.CompressSmokeAsync(
             inputs,
             status => this.DispatcherQueue.TryEnqueue(() => this.SetStatus(status)),
             percent => progressWindow.SetProgress(percent),
-            cts.Token);
+            progressWindow.Token);
 
         progressWindow.Close();
 
         if (!result.Success)
         {
-            this.SetStatus(result.Summary);
+            this.ReportFailure(result.Summary);
             return;
         }
 
         this._lastArchivePath = result.ArchivePath;
         this.ShowList(result);
-        new Dialogs.InfoWindow(result.ArchivePath, result.SizeBytes, result.Entries.Count).Activate();
     }
 
     private void ShowList(EngineLauncher.SmokeResult result)

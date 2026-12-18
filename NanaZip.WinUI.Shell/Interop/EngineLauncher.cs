@@ -193,7 +193,7 @@ public static class EngineLauncher
         }
 
         reportPercent?.Invoke(0);
-        var compressArgs = BuildArgs($"a -t7z -y \"{archivePath}\"", inputs2);
+        var compressArgs = BuildArgs($"a -t7z -y -bsp1 \"{archivePath}\"", inputs2);
         var op = await EngineOperations.RunAsync(
             engine, compressArgs, workDir, reportPercent, null, cancellationToken);
         if (op.Cancelled)
@@ -207,7 +207,7 @@ public static class EngineLauncher
 
         reportStatus?.Invoke("压缩完成，正在验证（t）…");
         op = await EngineOperations.RunAsync(
-            engine, $"t -y \"{archivePath}\"", workDir, null, null, cancellationToken);
+            engine, $"t -bsp1 -y \"{archivePath}\"", workDir, null, null, cancellationToken);
         if (op.Cancelled)
         {
             return new SmokeResult(false, "已取消。", string.Empty, 0, Array.Empty<EntryInfo>());

@@ -21,6 +21,7 @@ public sealed partial class PasswordDialogWindow : Window
             this.AppWindow.SetIcon(Path.Combine(
                 AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 420, Height = 260 });
+            App.TrackCommandWindow(this);
         }
 
         this.Closed += (sender, args) => this._closed = true;

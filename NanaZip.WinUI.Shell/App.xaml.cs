@@ -13,9 +13,59 @@ public partial class App : Application
 {
     private MainWindow? _window;
 
+    /// <summary>
+    /// True while the app runs a File Explorer context-menu command. The classic
+    /// NanaZip interaction shows only the windows that command needs (parameter
+    /// dialog and/or the single progress window) - never the file manager window -
+    /// so the shell keeps the main window hidden and exits when the work is done.
+    /// </summary>
+    public static bool HeadlessCommand { get; private set; }
+
+    private static int s_pendingWork;
+    private static int s_openCommandWindows;
+
     public App()
     {
         this.InitializeComponent();
+    }
+
+    /// <summary>
+    /// Registers a window that belongs to one command flow (dialogs, progress).
+    /// In headless command mode the app quits as soon as the last one closes,
+    /// which mirrors the classic behaviour of a context-menu command exiting.
+    /// </summary>
+    public static void TrackCommandWindow(Window window)
+    {
+        Interlocked.Increment(ref s_openCommandWindows);
+        window.Closed += (sender, args) =>
+        {
+            Interlocked.Decrement(ref s_openCommandWindows);
+            MaybeExit();
+        };
+    }
+
+    /// <summary>Marks the start of one engine operation.</summary>
+    public static void BeginWork() => Interlocked.Increment(ref s_pendingWork);
+
+    /// <summary>Marks the end of one engine operation.</summary>
+    public static void EndWork()
+    {
+        Interlocked.Decrement(ref s_pendingWork);
+        MaybeExit();
+    }
+
+    /// <summary>Quits a headless command once nothing is left on screen or running.</summary>
+    public static void MaybeExit()
+    {
+        if (!HeadlessCommand)
+        {
+            return;
+        }
+
+        if (Volatile.Read(ref s_pendingWork) <= 0 && Volatile.Read(ref s_openCommandWindows) <= 0)
+        {
+            Current?.Exit();
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -66,17 +116,40 @@ public partial class App : Application
 
         string? GetOption(string name) =>
             options.TryGetValue(name, out var list) && list.Count > 0
-                ? list[^1]
+                ? SanitizeValue(list[^1])
                 : null;
         IReadOnlyList<string> GetAll(string name) =>
             options.TryGetValue(name, out var list)
-                ? list.Where(value => value.Length > 0).ToList()
+                ? list.Select(SanitizeValue)
+                    .Where(value => value.Length > 0)
+                    .ToList()
                 : Array.Empty<string>();
 
-        this._window = new MainWindow();
-        this._window.Activate();
+        // 防御性处理：外部工具拼接命令行时若留下多余引号，路径会带上引号，
+        // 直接 CreateDirectory 会失败。Windows 路径本身不允许引号。
+        static string SanitizeValue(string value) =>
+            value.Replace("\"", string.Empty).Trim();
 
-        // 右键菜单命令契约（ShellExtension → WinUI 壳）
+        // 右键菜单命令契约（ShellExtension → WinUI 壳）。
+        // 经典交互：这些命令只显示自己需要的窗口，不显示文件管理器主窗口。
+        var isShellCommand =
+            options.ContainsKey("compress")
+            || options.ContainsKey("compress-dialog")
+            || options.ContainsKey("extract")
+            || options.ContainsKey("extract-dialog")
+            || options.ContainsKey("test")
+            || options.ContainsKey("hash");
+        if (isShellCommand)
+        {
+            HeadlessCommand = true;
+        }
+
+        this._window = new MainWindow();
+        if (!HeadlessCommand)
+        {
+            this._window.Activate();
+        }
+
         if (options.ContainsKey("open") && GetOption("open") is { } openTarget)
         {
             _ = this._window.OpenPathAsync(openTarget);
@@ -90,6 +163,10 @@ public partial class App : Application
             {
                 this._window.ShowCompressDialogFor(inputs);
             }
+            else
+            {
+                MaybeExit();
+            }
             return;
         }
 
@@ -99,51 +176,86 @@ public partial class App : Application
             var inputs = GetAll("input");
             if (archive is not null && inputs.Count > 0)
             {
-                _ = this._window.RunCompressionAsync(new Dialogs.CompressRequest(
-                    archive,
-                    inputs,
-                    GetOption("format") ?? "7z",
-                    5,
-                    GetOption("password"),
-                    false));
+                _ = RunCommandAsync(() => this._window!.RunCompressionAsync(
+                    new Dialogs.CompressRequest(
+                        archive,
+                        inputs,
+                        GetOption("format") ?? "7z",
+                        5,
+                        GetOption("password"),
+                        false)));
+            }
+            else
+            {
+                MaybeExit();
             }
             return;
         }
 
         if (options.ContainsKey("extract-dialog"))
         {
-            var archive = GetOption("archive");
-            if (archive is not null)
+            var archives = GetAll("archive");
+            if (archives.Count > 0)
             {
-                this._window.ShowExtractDialogFor(archive, GetOption("default-dir"));
+                this._window.ShowExtractDialogFor(archives, GetOption("default-dir"));
+            }
+            else
+            {
+                MaybeExit();
             }
             return;
         }
 
         if (options.ContainsKey("extract"))
         {
-            var archive = GetOption("archive");
-            if (archive is not null)
+            var archives = GetAll("archive");
+            if (archives.Count > 0)
             {
                 var outDir = GetOption("out")
-                    ?? Path.GetDirectoryName(archive)
+                    ?? Path.GetDirectoryName(archives[0])
                     ?? Environment.CurrentDirectory;
-                _ = this._window.RunExtractionAsync(new Dialogs.ExtractRequest(
-                    archive, outDir, GetOption("password"), "-y"));
+                _ = RunCommandAsync(() => this._window!.RunExtractionAsync(
+                    new Dialogs.ExtractRequest(
+                        archives[0],
+                        outDir,
+                        GetOption("password"),
+                        "-y",
+                        archives),
+                    options.ContainsKey("smart")));
+            }
+            else
+            {
+                MaybeExit();
             }
             return;
         }
 
         if (options.ContainsKey("test"))
         {
-            _ = this._window.RunTestAsync(GetAll("archive"));
+            var archives = GetAll("archive");
+            if (archives.Count > 0)
+            {
+                _ = RunCommandAsync(() => this._window!.RunTestAsync(archives));
+            }
+            else
+            {
+                MaybeExit();
+            }
             return;
         }
 
         if (options.ContainsKey("hash"))
         {
-            _ = this._window.RunHashAsync(
-                GetOption("hash") ?? "ALL", GetAll("file"));
+            var files = GetAll("file");
+            if (files.Count > 0)
+            {
+                _ = RunCommandAsync(() => this._window!.RunHashAsync(
+                    GetOption("hash") ?? "ALL", files));
+            }
+            else
+            {
+                MaybeExit();
+            }
             return;
         }
 
@@ -156,6 +268,27 @@ public partial class App : Application
         if (positional is not null)
         {
             _ = this._window.OpenPathAsync(positional);
+        }
+    }
+
+    /// <summary>
+    /// Runs one command flow as tracked work so a headless context-menu command
+    /// keeps the process alive until the operation (and its windows) finish.
+    /// </summary>
+    private static async Task RunCommandAsync(Func<Task> flow)
+    {
+        BeginWork();
+        try
+        {
+            await flow();
+        }
+        catch (Exception ex)
+        {
+            Dialogs.PreviewWindow.FromText("操作失败", ex.Message).Activate();
+        }
+        finally
+        {
+            EndWork();
         }
     }
 

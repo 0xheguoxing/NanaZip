@@ -5,33 +5,48 @@ using System.IO;
 namespace NanaZip.WinUI.Shell.Dialogs;
 
 /// <summary>
-/// Standalone progress window driven by the engine operation.
-/// Pause is a placeholder until phase 2 wires the core callbacks.
+/// The single progress window of one engine operation. The classic NanaZip
+/// interaction shows exactly one such window per operation (compression,
+/// extraction or test) and closes it when the engine finishes, so every flow
+/// must create one of these and reuse it - never a second one.
+/// Closing the window cancels the operation.
 /// </summary>
 public sealed partial class ProgressWindow : Window
 {
-    private readonly CancellationTokenSource _cts;
+    private readonly CancellationTokenSource _cts = new();
 
-    public ProgressWindow(CancellationTokenSource cts)
+    public ProgressWindow(string title = "正在处理", string detail = "")
     {
         this.InitializeComponent();
-        this._cts = cts;
-        this.Title = "正在压缩 - NanaZip";
+        this.Title = $"{title} - NanaZip";
         this.SystemBackdrop = new MicaBackdrop();
         if (this.AppWindow is not null)
         {
             this.AppWindow.SetIcon(Path.Combine(
                 AppContext.BaseDirectory, "Assets", "NanaZip.ico"));
-            this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 480, Height = 240 });
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 520, Height = 250 });
         }
 
-        // Closing the window cancels the running operation.
+        this.TitleText.Text = title;
+        this.DetailText.Text = detail;
+
+        // 一次操作只能有一个进度窗口：关闭即取消，由流程负责收尾。
         this.Closed += (sender, args) => this._cts.Cancel();
+        App.TrackCommandWindow(this);
     }
+
+    /// <summary>Cancellation token wired to the window's Cancel button.</summary>
+    public CancellationToken Token => this._cts.Token;
 
     public void SetTitle(string title)
     {
         this.DispatcherQueue.TryEnqueue(() => this.TitleText.Text = title);
+    }
+
+    /// <summary>Second line describing what the operation works on.</summary>
+    public void SetDetail(string detail)
+    {
+        this.DispatcherQueue.TryEnqueue(() => this.DetailText.Text = detail);
     }
 
     /// <summary>Marshals progress updates onto the UI thread.</summary>
@@ -39,12 +54,29 @@ public sealed partial class ProgressWindow : Window
     {
         this.DispatcherQueue.TryEnqueue(() =>
         {
-            this.Progress.Value = percent;
+            // 引擎会跨多个压缩包重复 0→100，进度条只允许单调递增。
+            if (percent >= this.Progress.Value)
+            {
+                this.Progress.Value = percent;
+            }
+
             this.PercentText.Text = $"{percent}%";
             if (percent >= 100)
             {
                 this.StatusText.Text = "收尾中…";
             }
+        });
+    }
+
+    /// <summary>Resets the bar for the next archive in a multi-archive run.</summary>
+    public void BeginNextArchive(string detail)
+    {
+        this.DispatcherQueue.TryEnqueue(() =>
+        {
+            this.Progress.Value = 0;
+            this.PercentText.Text = "0%";
+            this.DetailText.Text = detail;
+            this.StatusText.Text = "准备中…";
         });
     }
 
