@@ -435,6 +435,22 @@ static class Ctx
         if (command is null)
         {
             Console.Error.WriteLine($"FAIL: menu command '{menuPrefix}' not found");
+            Console.Error.WriteLine("SUBMENU-DUMP:");
+            foreach (var element in desktop.FindAllDescendants())
+            {
+                try
+                {
+                    if (element.ControlType == ControlType.MenuItem)
+                    {
+                        Console.Error.WriteLine($"  [{element.ClassName}] {element.Name}");
+                    }
+                }
+                catch
+                {
+                    // vanished
+                }
+            }
+
             Keyboard.Press(VirtualKeyShort.ESCAPE);
             return 1;
         }
@@ -473,7 +489,7 @@ static class Dump
         var folder = Path.Combine(Path.GetTempPath(), "nanazip_ctxprobe");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "nanazip_probe.txt"), "probe");
-        File.WriteAllText(Path.Combine(folder, "nanazip_probe.zip"), "probe");
+        if (!File.Exists(Path.Combine(folder, "nanazip_probe.zip"))) { File.WriteAllText(Path.Combine(folder, "nanazip_probe.zip"), "probe"); }
         var title = Path.GetFileName(folder);
         Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
 
@@ -498,7 +514,7 @@ static class Dump
         AutomationElement? item = null;
         for (var i = 0; i < 20 && item is null; i++)
         {
-            item = window.FindAllDescendants(cf => cf.ByName("nanazip_probe.txt"))
+            item = window.FindAllDescendants(cf => cf.ByName("nanazip_probe.zip"))
                 .FirstOrDefault(m => m.ControlType is ControlType.ListItem or ControlType.DataItem);
             Thread.Sleep(200);
         }

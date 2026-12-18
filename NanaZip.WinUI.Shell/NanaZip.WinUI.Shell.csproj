@@ -57,6 +57,12 @@
         <None Include="Identity\NanaZip.Pkg.appxmanifest" Link="AppxManifest.xml">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+        <None Include="Identity\Assets\PackageLogo44.png" Link="Assets\PackageLogo44.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="Identity\Assets\PackageLogo150.png" Link="Assets\PackageLogo150.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
         <None Include="Identity\Assets\PackageLogo.png" Link="Assets\PackageLogo.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>

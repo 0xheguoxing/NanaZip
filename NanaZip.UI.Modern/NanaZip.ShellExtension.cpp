@@ -170,12 +170,51 @@ namespace
     // In the sparse-package surrogate (dllhost) GetModuleDirPrefix may return
     // a broken path ("D:\.."). Package.InstalledLocation is written by the
     // deployment service and is always reliable under package identity.
+    // Uri::Path() 返回 "/D:/x/y/" 这类斜杠形式，转成 Windows 路径
+    static UString NormalizeFileUriPath(const wchar_t* path)
+    {
+        UString result(path);
+        if (result.Len() > 0 && result[0] == L'/')
+        {
+            result.Delete(0);
+        }
+        for (unsigned i = 0; i < result.Len(); ++i)
+        {
+            if (result[i] == L'/')
+            {
+                result.ReplaceOneCharAtPos(i, L'\\');
+            }
+        }
+        return result;
+    }
     static UString GetShellBaseDir()
     {
         try
         {
             auto package = winrt::Windows::ApplicationModel::Package::Current();
-            UString dir(package.InstalledLocation().Path().c_str());
+
+            // 稀疏包（ExternalLocation）：InstalledLocation 只是
+            // C:\Program Files\WindowsApps 下 5 KB 的清单存根，真正的程序在
+            // 外部位置。Win11 的 EffectiveExternalLocation / ExternalLocation
+            // 指向真实目录，优先使用它们。
+            UString dir;
+            try
+            {
+                auto external = package.EffectiveExternalLocation();
+                if (external)
+                {
+                dir = NormalizeFileUriPath(external.Path().c_str());
+                }
+            }
+            catch (...)
+            {
+            }
+
+            if (dir.IsEmpty())
+            {
+                dir = package.InstalledLocation().Path().c_str();
+            }
+
             if (dir.Back() != L'\\')
             {
                 dir += L'\\';
@@ -191,6 +230,12 @@ namespace
     static UString GetNanaZipPath()
     {
         return GetShellBaseDir() + L"NanaZip.Universal.Windows.exe";
+    }
+
+    // 菜单分组图标：用随包的 ico，避免再去 exe 里取资源（改名后旧 exe 已不存在）
+    static UString GetShellIconPath()
+    {
+        return GetShellBaseDir() + L"Assets\\NanaZip.ico";
     }
 
     // Phase 3.5: route shell menu commands to the WinUI 3 shell
@@ -1126,9 +1171,15 @@ namespace NanaZip::ShellExtension
             _Outptr_ LPWSTR* ppszIcon)
         {
             UNREFERENCED_PARAMETER(psiItemArray);
-            UString Path = ::GetNanaZipPath();
+            UString Path = ::GetShellIconPath();
             std::wstring Icon = std::wstring(Path.Ptr(), Path.Len());
-            Icon += L",-1";
+            if (::GetFileAttributesW(Icon.c_str()) == INVALID_FILE_ATTRIBUTES)
+            {
+                // 兜底：外部位置拿不到时退回 exe 内嵌图标
+                Path = ::GetNanaZipPath();
+                Icon = std::wstring(Path.Ptr(), Path.Len());
+                Icon += L",-1";
+            }
             return ::SHStrDupW(Icon.c_str(), ppszIcon);
         }
 

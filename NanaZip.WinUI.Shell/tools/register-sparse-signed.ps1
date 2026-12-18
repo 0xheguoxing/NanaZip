@@ -18,7 +18,16 @@ if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $work 'stage\Assets') -Force | Out-Null
 
 Copy-Item (Join-Path $AppFolder 'AppxManifest.xml') (Join-Path $work 'stage\AppxManifest.xml')
-Copy-Item (Join-Path $AppFolder 'Assets\PackageLogo.png') (Join-Path $work 'stage\Assets\PackageLogo.png')
+# 清单里引用的所有图标都要进包，否则资源缺失、系统会退回默认图标
+$assetsDir = Join-Path $AppFolder 'Assets'
+Write-Output ("DEBUG assetsDir=" + $assetsDir + " exists=" + (Test-Path $assetsDir))
+Write-Output ("DEBUG entries=" + @(Get-ChildItem $assetsDir).Count)
+$logos = @(Get-ChildItem -Path $assetsDir -File | Where-Object { $_.Name -like 'PackageLogo*.png' })
+if (-not $logos) { throw "no PackageLogo*.png found under $AppFolder\Assets" }
+foreach ($logo in $logos) {
+    Copy-Item $logo.FullName (Join-Path $work ('stage\Assets\' + $logo.Name))
+    Write-Output ("logo: " + $logo.Name + " (" + $logo.Length + " bytes)")
+}
 
 # ---- 1. 开发用自签名证书（当前用户，无需管理员）----
 $cert = Get-ChildItem Cert:\CurrentUser\My |
