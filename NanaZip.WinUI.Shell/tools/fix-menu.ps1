@@ -23,6 +23,25 @@ if ($existing) {
     exit 0
 }
 
+# 自签名包必须让「本地计算机」信任开发证书，否则部署服务（SYSTEM 身份）会拒绝，
+# 报 0x800B0109。这个存储需要管理员权限，脚本只能提示。
+$cerPath = Join-Path $PSScriptRoot 'NanaZipDev.cer'
+$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $Publisher } |
+    Sort-Object NotAfter -Descending | Select-Object -First 1
+$trustedAtMachine = $false
+if ($cert) {
+    $trustedAtMachine = [bool](Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction SilentlyContinue |
+        Where-Object { $_.Thumbprint -eq $cert.Thumbprint })
+}
+
+if ($cert -and -not $trustedAtMachine) {
+    Write-Output '提示：开发证书尚未被「本地计算机」信任，签名路径会报 0x800B0109。'
+    Write-Output '     请用【管理员】PowerShell 执行一次：'
+    Write-Output ("       certutil -addstore TrustedPeople `"$cerPath`"")
+    Write-Output '     或双击该 .cer -> 安装证书 -> 本地计算机 -> 受信任的根证书颁发机构。'
+    Write-Output ''
+}
+
 # ---- attempt 2: loose manifest API ----
 Write-Output '--- attempt 1: loose manifest (PackageManager API) ---'
 $loose = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'register-sparse.ps1') -AppFolder $AppFolder 2>&1
