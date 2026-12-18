@@ -230,6 +230,26 @@ public partial class App : Application
                     EngineOperations.BuildHashArgs(modifyArchive),
                     work, null, null, cts.Token);
                 Check("TC5.5 哈希计算", hashOp.Ok, Tail(hashOp.Output, 120));
+
+                // ---------- TC6 文件系统浏览（阶段 4, 无 UI） ----------
+                var fsRoot = Path.Combine(work, "fsroot");
+                Directory.CreateDirectory(Path.Combine(fsRoot, "sub"));
+                File.WriteAllText(Path.Combine(fsRoot, "sub", "f.txt"), "fs-content");
+                File.WriteAllText(Path.Combine(fsRoot, "top.txt"), "top");
+                var fsListing = FileSystemListing.Children(fsRoot.Replace('\\', '/'));
+                Check("TC6.1 目录仅列直接子项",
+                    fsListing.Count == 2
+                    && fsListing.Any(e => e.DisplayName == "sub")
+                    && fsListing.Any(e => e.DisplayName == "top.txt"),
+                    $"实际 {fsListing.Count} 项");
+                var fsSub = ArchiveNavigation.Descend(fsRoot.Replace('\\', '/'), "sub");
+                var fsChildren = FileSystemListing.Children(fsSub);
+                Check("TC6.2 进入子目录",
+                    fsChildren.Count == 1 && fsChildren[0].DisplayName == "f.txt",
+                    $"实际 {fsChildren.Count} 项");
+                var fsParent = ArchiveNavigation.Ascend(fsSub);
+                Check("TC6.3 上级返回原目录",
+                    fsParent == fsRoot.Replace('\\', '/'), fsParent ?? "null");
             }
         }
         catch (Exception ex)

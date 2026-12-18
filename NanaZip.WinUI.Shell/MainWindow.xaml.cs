@@ -26,6 +26,8 @@ public sealed partial class MainWindow : Window
     private readonly Stack<string> _backStack = new();
     private string _themeSetting = "auto";
     private bool _micaEnabled = true;
+    private bool _browseMode;
+    private string _fsFolder = string.Empty;
 
     public MainWindow()
     {
@@ -150,6 +152,38 @@ public sealed partial class MainWindow : Window
 
     private void NewArchiveClick(object sender, RoutedEventArgs e)
     {
+        if (this._browseMode)
+        {
+            var selected = this.FileList.SelectedItems
+                .Cast<FrameworkElement>()
+                .Select(item => (item.Tag as EngineLauncher.EntryInfo)?.Name)
+                .Where(path => path is not null)
+                .Select(path => path!.Replace('/', '\\'))
+                .ToList();
+            if (selected.Count == 0 && this._fsFolder.Length > 0)
+            {
+                selected.Add(this._fsFolder.Replace('/', '\\'));
+            }
+
+            if (selected.Count == 0)
+            {
+                this.SetStatus("请先进入一个文件夹，或选中要压缩的条目。");
+                return;
+            }
+
+            var anchor = selected[0];
+            var anchorDirectory = Directory.Exists(anchor)
+                ? anchor
+                : Path.GetDirectoryName(anchor) ?? Environment.CurrentDirectory;
+            var browseDialog = new Dialogs.CompressDialogWindow(
+                selected.ToArray(),
+                Path.Combine(anchorDirectory, "archive.7z"));
+            browseDialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
+                () => this.RunCompression(request));
+            browseDialog.Activate();
+            return;
+        }
+
         var addToExisting = this._lastArchivePath is not null;
         var hint = addToExisting
             ? "将添加到已打开的压缩包并合并同名内容。"
@@ -242,6 +276,73 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             this.SetStatus($"哈希出错：{ex.Message}");
+        }
+    }
+
+    private async void RenameClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var index = this.FileList.SelectedIndex;
+            if (index < 0 || index >= this._visibleRows.Count)
+            {
+                this.SetStatus("请先选中一个条目（仅支持单选重命名）。");
+                return;
+            }
+
+            var row = this._visibleRows[index];
+            var newName = await Dialogs.RenameDialogWindow.PromptAsync(row.DisplayName);
+            if (string.IsNullOrEmpty(newName) || newName == row.DisplayName)
+            {
+                return;
+            }
+
+            if (this._browseMode)
+            {
+                var oldPath = row.Name.Replace('/', '\\');
+                var newPath = Path.Combine(
+                    Path.GetDirectoryName(oldPath) ?? ".", newName);
+                if (Directory.Exists(oldPath))
+                {
+                    Directory.Move(oldPath, newPath);
+                }
+                else
+                {
+                    File.Move(oldPath, newPath);
+                }
+
+                this.RefreshFsRows();
+                this.SetStatus($"已重命名为 {newName}。");
+                return;
+            }
+
+            var engine = EngineLauncher.FindEngine();
+            if (engine is null)
+            {
+                this.SetStatus("未找到引擎。");
+                return;
+            }
+
+            var prefix = row.Name[..(row.Name.Length - row.DisplayName.Length)];
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                EngineOperations.BuildRenameArgs(
+                    this._archivePath, row.Name, prefix + newName),
+                Path.GetDirectoryName(this._archivePath) ?? ".",
+                null, null, CancellationToken.None);
+            if (!operation.Ok)
+            {
+                this.SetStatus($"重命名失败（退出码 {operation.ExitCode}）。");
+                return;
+            }
+
+            this._entries = EngineLauncher.ListArchiveEntries(engine, this._archivePath);
+            this.RefreshRows();
+            this.SetStatus($"已重命名为 {newName}。");
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"重命名出错：{ex.Message}");
         }
     }
 
@@ -512,6 +613,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowList(EngineLauncher.SmokeResult result)
     {
+        this._browseMode = false;
         this._archivePath = result.ArchivePath;
         this._entries = result.Entries;
         this._currentFolder = string.Empty;
@@ -519,6 +621,36 @@ public sealed partial class MainWindow : Window
         this.EmptyState.Visibility = Visibility.Collapsed;
         this.ArchiveList.Visibility = Visibility.Visible;
         this.RefreshRows();
+    }
+
+    /// <summary>Enters file-system browse mode starting at the drive roots.</summary>
+    private void BrowseComputerClick(object sender, RoutedEventArgs e)
+    {
+        this._browseMode = true;
+        this._fsFolder = string.Empty;
+        this._backStack.Clear();
+        this.EmptyState.Visibility = Visibility.Collapsed;
+        this.ArchiveList.Visibility = Visibility.Visible;
+        this.RefreshFsRows();
+    }
+
+    /// <summary>Rebuilds rows for the current file-system folder.</summary>
+    private void RefreshFsRows()
+    {
+        this._visibleRows = FileSystemListing.Children(this._fsFolder).ToList();
+        this.FileList.Items.Clear();
+        foreach (var row in this._visibleRows)
+        {
+            this.FileList.Items.Add(this.BuildRow(row));
+        }
+
+        var location = this._fsFolder.Length == 0
+            ? "此电脑"
+            : this._fsFolder.Replace('/', '\\');
+        this.AddressBox.Text = location;
+        this.UpButton.IsEnabled = this._fsFolder.Length > 0;
+        this.BackButton.IsEnabled = this._backStack.Count > 0;
+        this.SetStatus($"共 {this._visibleRows.Count} 项 · 当前位置：{location}");
     }
 
     /// <summary>Rebuilds rows for the current folder and syncs chrome state.</summary>
@@ -587,6 +719,38 @@ public sealed partial class MainWindow : Window
         }
 
         var row = this._visibleRows[index];
+
+        if (this._browseMode)
+        {
+            if (row.IsFolder)
+            {
+                this._backStack.Push(this._fsFolder);
+                this._fsFolder = ArchiveNavigation.Descend(
+                    this._fsFolder, row.DisplayName);
+                this.RefreshFsRows();
+            }
+            else
+            {
+                try
+                {
+                    var text = File.ReadAllText(row.Name.Replace('/', '\\'));
+                    if (text.Length > 40_000)
+                    {
+                        text = text[..40_000] + "\r\n…（已截断）";
+                    }
+
+                    this.SetStatus($"预览：{row.DisplayName}");
+                    new Dialogs.PreviewWindow(row.DisplayName, text).Activate();
+                }
+                catch
+                {
+                    this.SetStatus("该文件类型暂不支持预览。");
+                }
+            }
+
+            return;
+        }
+
         if (row.IsFolder)
         {
             this._backStack.Push(this._currentFolder);
