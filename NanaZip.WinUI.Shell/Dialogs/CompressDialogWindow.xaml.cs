@@ -8,7 +8,7 @@ namespace NanaZip.WinUI.Shell.Dialogs;
 /// <summary>Parameters collected by the compress dialog.</summary>
 public sealed record CompressRequest(
     string ArchivePath,
-    string[] Inputs,
+    IReadOnlyList<string> Inputs,
     string Format,
     int Level,
     string? Password,

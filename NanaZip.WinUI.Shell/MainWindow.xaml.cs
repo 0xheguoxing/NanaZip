@@ -244,6 +244,118 @@ public sealed partial class MainWindow : Window
         dialog.Activate();
     }
 
+    /// <summary>为右键菜单打开压缩对话框（阶段 2 WinUI 对话框）。</summary>
+    public void ShowCompressDialogFor(IReadOnlyList<string> inputs)
+    {
+        var first = inputs.Count > 0 ? inputs[0] : null;
+        var anchorDirectory = first is not null
+            ? (Directory.Exists(first) ? first : Path.GetDirectoryName(first) ?? ".")
+            : Environment.CurrentDirectory;
+        var dialog = new Dialogs.CompressDialogWindow(
+            inputs.ToArray(),
+            Path.Combine(anchorDirectory, "archive.7z"));
+        dialog.CompressRequested += request => this.DispatcherQueue.TryEnqueue(
+            () => this.RunCompression(request));
+        dialog.Activate();
+    }
+
+    /// <summary>为右键菜单打开解压对话框（阶段 2 WinUI 对话框）。</summary>
+    public void ShowExtractDialogFor(string archivePath, string? outputDirectory = null)
+    {
+        var dialog = new Dialogs.ExtractDialogWindow(archivePath, outputDirectory);
+        dialog.ExtractRequested += request => this.DispatcherQueue.TryEnqueue(
+            () => this.RunExtraction(request));
+        dialog.Activate();
+    }
+
+    /// <summary>校验压缩包完整性（右键「测试压缩包」入口）。</summary>
+    public async Task RunTestAsync(IReadOnlyList<string> archives)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎。");
+            return;
+        }
+
+        foreach (var archive in archives)
+        {
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                $"t -y \"{archive}\"",
+                Path.GetDirectoryName(archive) ?? ".",
+                null, null, CancellationToken.None);
+            if (!operation.Ok)
+            {
+                this.SetStatus($"测试发现问题：{Path.GetFileName(archive)}（退出码 {operation.ExitCode}）。");
+                return;
+            }
+        }
+
+        this.SetStatus($"测试通过：{archives.Count} 个压缩包完整。");
+    }
+
+    /// <summary>计算文件哈希（右键「计算哈希值」入口），结果窗口展示。</summary>
+    public async Task RunHashAsync(string algorithm, IReadOnlyList<string> files)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎。");
+            return;
+        }
+
+        var args = "h -y";
+        if (algorithm != "ALL")
+        {
+            args += $" -scrc{algorithm}";
+        }
+
+        foreach (var file in files)
+        {
+            args += $" \"{file}\"";
+        }
+
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            args,
+            Path.GetDirectoryName(files[0]) ?? ".",
+            null, null, CancellationToken.None);
+        if (!operation.Ok)
+        {
+            this.SetStatus($"哈希计算失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        new Dialogs.PreviewWindow($"哈希值 ({algorithm})", operation.Output).Activate();
+    }
+
+    /// <summary>执行压缩（对话框确认后的入口，供命令行契约复用）。</summary>
+    public async Task RunCompressionAsync(Dialogs.CompressRequest request)
+    {
+        try
+        {
+            await this.RunCompressionCoreAsync(request);
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"压缩出错：{ex.Message}");
+        }
+    }
+
+    /// <summary>执行解压（对话框确认后的入口，供命令行契约复用）。</summary>
+    public async Task RunExtractionAsync(Dialogs.ExtractRequest request)
+    {
+        try
+        {
+            await this.RunExtractionCoreAsync(request);
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"解压出错：{ex.Message}");
+        }
+    }
+
     private async void TestClick(object sender, RoutedEventArgs e)
     {
         try

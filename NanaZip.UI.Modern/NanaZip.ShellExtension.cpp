@@ -1,4 +1,4 @@
-﻿/*
+/*
  * PROJECT:    NanaZip
  * FILE:       NanaZip.ShellExtension.cpp
  * PURPOSE:    Implementation for NanaZip Shell Extension
@@ -168,6 +168,34 @@ namespace
     static UString GetNanaZipPath()
     {
         return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + L"NanaZip.Modern.FileManager.exe";
+    }
+
+    // Phase 3.5: route shell menu commands to the WinUI 3 shell
+    // (kernel untouched; falls back to the classic engine when absent)
+    static UString GetWinUIShellPath()
+    {
+        return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + L"NanaZip.WinUI.Shell.exe";
+    }
+
+    static bool WinUIShellExists()
+    {
+        return ::GetFileAttributesW(GetWinUIShellPath().Ptr()) != INVALID_FILE_ATTRIBUTES;
+    }
+
+    static void LaunchWinUIShell(const UString& params)
+    {
+        NWindows::MyCreateProcess(GetWinUIShellPath(), params);
+    }
+
+    static UString BuildQuotedList(const UStringVector& paths)
+    {
+        UString s;
+        for (unsigned i = 0; i < paths.Size(); ++i)
+        {
+            s += L' ';
+            s += GetQuotedString(paths[i].Ptr());
+        }
+        return s;
     }
 }
 
@@ -408,6 +436,8 @@ namespace NanaZip::ShellExtension
             std::wstring ArchiveName7z = ArchiveName + L".7z";
             std::wstring ArchiveNameZip = ArchiveName + L".zip";
 
+            const bool UseWinUIShell = WinUIShellExists();
+
             switch (this->m_CommandID)
             {
             case CommandID::Open:
@@ -429,6 +459,14 @@ namespace NanaZip::ShellExtension
                     break;
                 }
 
+                if (UseWinUIShell)
+                {
+                    UString params(L"--open ");
+                    params += GetQuotedString(FilePaths[0].c_str());
+                    LaunchWinUIShell(params);
+                    break;
+                }
+
                 UString params;
                 params = GetQuotedString(FilePaths[0].c_str());
                 NWindows::MyCreateProcess(::GetNanaZipPath(), params);
@@ -442,6 +480,14 @@ namespace NanaZip::ShellExtension
                     break;
                 }
 
+                if (UseWinUIShell)
+                {
+                    UString params(L"--test --archive");
+                    params += BuildQuotedList(FileNames);
+                    LaunchWinUIShell(params);
+                    break;
+                }
+
                 TestArchives(FileNames);
                 break;
             }
@@ -450,16 +496,35 @@ namespace NanaZip::ShellExtension
             case CommandID::ExtractHereSmart:
             case CommandID::ExtractTo:
             {
-                if (!NeedExtract)
-                {
-                    break;
-                }
-
                 std::wstring Folder = BaseFolder;
                 if (this->m_CommandID != CommandID::ExtractHere &&
                     this->m_CommandID != CommandID::ExtractHereSmart)
                 {
                     Folder += SpecFolder;
+                }
+
+                if (!NeedExtract)
+                {
+                    break;
+                }
+
+                if (UseWinUIShell)
+                {
+                    if (this->m_CommandID == CommandID::ExtractTo)
+                    {
+                        UString params(L"--extract-dialog --archive");
+                        params += BuildQuotedList(FileNames);
+                        params += L" --default-dir ";
+                        params += GetQuotedString(Folder.c_str());
+                        LaunchWinUIShell(params);
+                    }
+                    else
+                    {
+                        UString params(L"--extract-dialog --archive");
+                        params += BuildQuotedList(FileNames);
+                        LaunchWinUIShell(params);
+                    }
+                    break;
                 }
 
                 ExtractArchives(
@@ -480,6 +545,32 @@ namespace NanaZip::ShellExtension
             case CommandID::CompressTo7zEmail:
             case CommandID::CompressToZipEmail:
             {
+                if (UseWinUIShell && (
+                    (this->m_CommandID == CommandID::Compress)
+                    || (this->m_CommandID == CommandID::CompressTo7z)
+                    || (this->m_CommandID == CommandID::CompressToZip)))
+                {
+                    if (this->m_CommandID == CommandID::Compress)
+                    {
+                        UString params(L"--compress-dialog --input");
+                        params += BuildQuotedList(FileNames);
+                        LaunchWinUIShell(params);
+                        break;
+                    }
+
+                    const bool isZip = (this->m_CommandID == CommandID::CompressToZip);
+                    std::wstring target = BaseFolder + L"\\" +
+                        (isZip ? ArchiveNameZip : ArchiveName7z);
+                    UString params(L"--compress --archive ");
+                    params += GetQuotedString(target.c_str());
+                    params += L" --format ";
+                    params += (isZip ? L"zip" : L"7z");
+                    params += L" --input";
+                    params += BuildQuotedList(FileNames);
+                    LaunchWinUIShell(params);
+                    break;
+                }
+
                 bool Email =(
                     (this->m_CommandID == CommandID::CompressEmail) ||
                     (this->m_CommandID == CommandID::CompressTo7zEmail) ||
@@ -517,27 +608,39 @@ namespace NanaZip::ShellExtension
             case CommandID::HashSHA256:
             case CommandID::HashAll:
             {
-                std::wstring MethodName;
-                switch (this->m_CommandID)
+                if (UseWinUIShell)
                 {
-                case CommandID::HashCRC32:
-                    MethodName = L"CRC32";
-                    break;
-                case CommandID::HashCRC64:
-                    MethodName = L"CRC64";
-                    break;
-                case CommandID::HashSHA1:
-                    MethodName = L"SHA1";
-                    break;
-                case CommandID::HashSHA256:
-                    MethodName = L"SHA256";
-                    break;
-                case CommandID::HashAll:
-                    MethodName = L"*";
-                    break;
-                default:
+                    UString algo;
+                    switch (this->m_CommandID)
+                    {
+                    case CommandID::HashCRC32:
+                        algo = L"CRC32";
+                        break;
+                    case CommandID::HashCRC64:
+                        algo = L"CRC64";
+                        break;
+                    case CommandID::HashSHA1:
+                        algo = L"SHA1";
+                        break;
+                    case CommandID::HashSHA256:
+                        algo = L"SHA256";
+                        break;
+                    case CommandID::HashAll:
+                        algo = L"ALL";
+                        break;
+                    default:
+                        break;
+                    }
+
+                    UString params(L"--hash ");
+                    params += algo;
+                    params += L" --file";
+                    params += BuildQuotedList(FileNames);
+                    LaunchWinUIShell(params);
                     break;
                 }
+
+                std::wstring MethodName;
 
                 CalcChecksum(FileNames, MethodName.c_str(), L"", L"");
                 break;

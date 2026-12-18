@@ -27,21 +27,135 @@ public partial class App : Application
             return;
         }
 
-        // 位置参数（非 -- 开头）= 要打开的压缩包或文件夹路径
-        var positional = commandLine.Skip(1)
-            .Where(arg => !arg.StartsWith("--", StringComparison.Ordinal))
-            .ToList();
+        // 解析命令行契约: --flag [value]（可重复）与位置参数
+        var options = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        string? positional = null;
+        for (var i = 1; i < commandLine.Length; ++i)
+        {
+            var arg = commandLine[i];
+            if (arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                var name = arg[2..];
+                var valueIndex = i + 1;
+                if (valueIndex < commandLine.Length
+                    && !commandLine[valueIndex].StartsWith("--", StringComparison.Ordinal))
+                {
+                    if (!options.TryGetValue(name, out var list))
+                    {
+                        list = new List<string>();
+                        options[name] = list;
+                    }
+                    list.Add(commandLine[valueIndex]);
+                    ++i;
+                }
+                else
+                {
+                    if (!options.TryGetValue(name, out var list))
+                    {
+                        list = new List<string>();
+                        options[name] = list;
+                    }
+                    list.Add(string.Empty);
+                }
+            }
+            else if (positional is null)
+            {
+                positional = arg;
+            }
+        }
+
+        string? GetOption(string name) =>
+            options.TryGetValue(name, out var list) && list.Count > 0
+                ? list[^1]
+                : null;
+        IReadOnlyList<string> GetAll(string name) =>
+            options.TryGetValue(name, out var list)
+                ? list.Where(value => value.Length > 0).ToList()
+                : Array.Empty<string>();
 
         this._window = new MainWindow();
         this._window.Activate();
 
-        if (positional.Count > 0)
+        // 右键菜单命令契约（ShellExtension → WinUI 壳）
+        if (options.ContainsKey("open") && GetOption("open") is { } openTarget)
         {
-            _ = this._window.OpenPathAsync(positional[0]);
+            _ = this._window.OpenPathAsync(openTarget);
+            return;
         }
-        else if (commandLine.Contains("--demo"))
+
+        if (options.ContainsKey("compress-dialog"))
+        {
+            var inputs = GetAll("input");
+            if (inputs.Count > 0)
+            {
+                this._window.ShowCompressDialogFor(inputs);
+            }
+            return;
+        }
+
+        if (options.ContainsKey("compress"))
+        {
+            var archive = GetOption("archive");
+            var inputs = GetAll("input");
+            if (archive is not null && inputs.Count > 0)
+            {
+                _ = this._window.RunCompressionAsync(new Dialogs.CompressRequest(
+                    archive,
+                    inputs,
+                    GetOption("format") ?? "7z",
+                    5,
+                    GetOption("password"),
+                    false));
+            }
+            return;
+        }
+
+        if (options.ContainsKey("extract-dialog"))
+        {
+            var archive = GetOption("archive");
+            if (archive is not null)
+            {
+                this._window.ShowExtractDialogFor(archive, GetOption("default-dir"));
+            }
+            return;
+        }
+
+        if (options.ContainsKey("extract"))
+        {
+            var archive = GetOption("archive");
+            if (archive is not null)
+            {
+                var outDir = GetOption("out")
+                    ?? Path.GetDirectoryName(archive)
+                    ?? Environment.CurrentDirectory;
+                _ = this._window.RunExtractionAsync(new Dialogs.ExtractRequest(
+                    archive, outDir, GetOption("password"), "-y"));
+            }
+            return;
+        }
+
+        if (options.ContainsKey("test"))
+        {
+            _ = this._window.RunTestAsync(GetAll("archive"));
+            return;
+        }
+
+        if (options.ContainsKey("hash"))
+        {
+            _ = this._window.RunHashAsync(
+                GetOption("hash") ?? "ALL", GetAll("file"));
+            return;
+        }
+
+        if (commandLine.Contains("--demo") && positional is null)
         {
             this._window.RunDemoOnLaunch();
+            return;
+        }
+
+        if (positional is not null)
+        {
+            _ = this._window.OpenPathAsync(positional);
         }
     }
 

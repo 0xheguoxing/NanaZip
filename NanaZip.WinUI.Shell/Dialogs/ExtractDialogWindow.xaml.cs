@@ -22,7 +22,7 @@ public sealed partial class ExtractDialogWindow : Window
     /// <summary>Raised once when the user confirms the dialog.</summary>
     public event Action<ExtractRequest>? ExtractRequested;
 
-    public ExtractDialogWindow(string archivePath)
+    public ExtractDialogWindow(string archivePath, string? outputDirectory = null)
     {
         this.InitializeComponent();
         this.Title = "解压 - NanaZip";
@@ -36,9 +36,10 @@ public sealed partial class ExtractDialogWindow : Window
 
         this._archivePath = archivePath;
         this.ArchiveBox.Text = archivePath;
-        var name = Path.GetFileNameWithoutExtension(archivePath);
-        this.OutputDirBox.Text = Path.Combine(
-            Path.GetDirectoryName(archivePath) ?? ".", name);
+        this.OutputDirBox.Text = outputDirectory
+            ?? Path.Combine(
+                Path.GetDirectoryName(archivePath) ?? ".",
+                Path.GetFileNameWithoutExtension(archivePath));
     }
 
     private readonly string _archivePath;
