@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Padding="24,20,24,20" Spacing="10" VerticalAlignment="Center">
         <TextBlock
+            x:Uid="CopyTitle"
             Text="复制路径"
             FontSize="18"
             FontWeight="SemiBold" />
@@ -12,8 +13,8 @@
             IsReadOnly="True"
             MinWidth="380" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-            <Button Content="复制" Click="CopyClick" />
-            <Button Content="关闭" Click="CloseClick" />
+            <Button x:Uid="CopyGo" Content="复制" Click="CopyClick" />
+            <Button x:Uid="CommonClose" Content="关闭" Click="CloseClick" />
         </StackPanel>
     </StackPanel>
 </Window>

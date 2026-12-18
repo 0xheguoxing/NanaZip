@@ -29,4 +29,46 @@
   <data name="ColAttr.Text" xml:space="preserve"><value>属性</value></data>
   <data name="ReadyText.Text" xml:space="preserve"><value>就绪</value></data>
   <data name="AddressBox.PlaceholderText" xml:space="preserve"><value>此电脑</value></data>
+  <data name="CompressTitle.Text" xml:space="preserve"><value>新建压缩包</value></data>
+  <data name="CompressOutput.Header" xml:space="preserve"><value>输出路径</value></data>
+  <data name="CompressFormat.Header" xml:space="preserve"><value>压缩格式</value></data>
+  <data name="CompressLevel.Header" xml:space="preserve"><value>压缩级别</value></data>
+  <data name="CompressPassword.Header" xml:space="preserve"><value>密码（可选）</value></data>
+  <data name="CompressEncrypt.Content" xml:space="preserve"><value>加密文件名（仅 7z）</value></data>
+  <data name="CompressGo.Content" xml:space="preserve"><value>开始压缩</value></data>
+  <data name="ExtractTitle.Text" xml:space="preserve"><value>解压压缩包</value></data>
+  <data name="ExtractArchive.Header" xml:space="preserve"><value>压缩包</value></data>
+  <data name="ExtractOutput.Header" xml:space="preserve"><value>解压到</value></data>
+  <data name="ExtractOverwrite.Header" xml:space="preserve"><value>覆盖策略</value></data>
+  <data name="ExtractPassword.Header" xml:space="preserve"><value>密码（加密压缩包时填写）</value></data>
+  <data name="ExtractGo.Content" xml:space="preserve"><value>解压</value></data>
+  <data name="InfoTitle.Text" xml:space="preserve"><value>压缩包信息</value></data>
+  <data name="InfoPath.Text" xml:space="preserve"><value>路径</value></data>
+  <data name="InfoFormat.Text" xml:space="preserve"><value>格式</value></data>
+  <data name="InfoSize.Text" xml:space="preserve"><value>大小</value></data>
+  <data name="InfoEntries.Text" xml:space="preserve"><value>条目</value></data>
+  <data name="InfoCopy.Content" xml:space="preserve"><value>复制路径</value></data>
+  <data name="CopyTitle.Text" xml:space="preserve"><value>复制路径</value></data>
+  <data name="CopyGo.Content" xml:space="preserve"><value>复制</value></data>
+  <data name="AboutTitle.Text" xml:space="preserve"><value>关于</value></data>
+  <data name="AboutDesc.Text" xml:space="preserve"><value>基于 7-Zip 的开源压缩工具。本窗口属于 WinUI 3 重构壳。</value></data>
+  <data name="AboutLicense.Text" xml:space="preserve"><value>许可证：MIT License</value></data>
+  <data name="AboutGitHub.Content" xml:space="preserve"><value>GitHub 仓库（M2Team/NanaZip）</value></data>
+  <data name="SettingsTitle.Text" xml:space="preserve"><value>设置</value></data>
+  <data name="SettingsSectionAppearance.Text" xml:space="preserve"><value>外观</value></data>
+  <data name="SettingsTheme.Header" xml:space="preserve"><value>主题</value></data>
+  <data name="SettingsThemeLight.Content" xml:space="preserve"><value>浅色</value></data>
+  <data name="SettingsThemeDark.Content" xml:space="preserve"><value>深色</value></data>
+  <data name="SettingsThemeAuto.Content" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="SettingsMica.Header" xml:space="preserve"><value>Mica 背景</value></data>
+  <data name="SettingsSectionIntegration.Text" xml:space="preserve"><value>系统集成</value></data>
+  <data name="SettingsAssoc.Text" xml:space="preserve"><value>文件关联与右键菜单：尚未注册（写入 HKCU，无需管理员）。</value></data>
+  <data name="SettingsAssocButton.Content" xml:space="preserve"><value>注册文件关联与右键菜单</value></data>
+  <data name="SettingsSparse.Text" xml:space="preserve"><value>稀疏包身份：未验证（点击右侧按钮注册）</value></data>
+  <data name="SettingsSparseButton.Content" xml:space="preserve"><value>注册稀疏包身份</value></data>
+  <data name="ProgressPause.Content" xml:space="preserve"><value>暂停</value></data>
+  <data name="ProgressCancel.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="CommonClose.Content" xml:space="preserve"><value>关闭</value></data>
+  <data name="CommonCancel.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="CommonConfirm.Content" xml:space="preserve"><value>确认</value></data>
 </root>

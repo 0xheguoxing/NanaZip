@@ -11,12 +11,12 @@
             TextTrimming="CharacterEllipsis" />
         <TextBox
             x:Name="OutputBox"
-            Header="输出路径"
+            x:Uid="CompressOutput" Header="输出路径"
             AutomationProperties.Name="输出路径"
             MinWidth="420" />
         <ComboBox
             x:Name="FormatCombo"
-            Header="压缩格式"
+            x:Uid="CompressFormat" Header="压缩格式"
             AutomationProperties.Name="压缩格式"
             MinWidth="200"
             SelectedIndex="0">
@@ -28,7 +28,7 @@
         </ComboBox>
         <ComboBox
             x:Name="LevelCombo"
-            Header="压缩级别"
+            x:Uid="CompressLevel" Header="压缩级别"
             AutomationProperties.Name="压缩级别"
             MinWidth="200"
             SelectedIndex="2">
@@ -40,14 +40,14 @@
         </ComboBox>
         <PasswordBox
             x:Name="PasswordInput"
-            Header="密码（可选）"
+            x:Uid="CompressPassword" Header="密码（可选）"
             MinWidth="200" />
         <CheckBox
             x:Name="EncryptNamesCheck"
-            Content="加密文件名（仅 7z）" />
+            x:Uid="CompressEncrypt" Content="加密文件名（仅 7z）" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
-            <Button Content="取消" Click="CancelClick" />
-            <Button Content="开始压缩" Style="{ThemeResource AccentButtonStyle}" Click="CompressClick" />
+            <Button x:Uid="CommonCancel" Content="取消" Click="CancelClick" />
+            <Button x:Uid="CompressGo" Content="开始压缩" Style="{ThemeResource AccentButtonStyle}" Click="CompressClick" />
         </StackPanel>
     </StackPanel>
 </Window>

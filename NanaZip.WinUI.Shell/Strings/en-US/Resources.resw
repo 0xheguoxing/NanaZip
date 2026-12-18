@@ -29,4 +29,46 @@
   <data name="ColAttr.Text" xml:space="preserve"><value>Attr</value></data>
   <data name="ReadyText.Text" xml:space="preserve"><value>Ready</value></data>
   <data name="AddressBox.PlaceholderText" xml:space="preserve"><value>This PC</value></data>
+  <data name="CompressTitle.Text" xml:space="preserve"><value>Create archive</value></data>
+  <data name="CompressOutput.Header" xml:space="preserve"><value>Output path</value></data>
+  <data name="CompressFormat.Header" xml:space="preserve"><value>Format</value></data>
+  <data name="CompressLevel.Header" xml:space="preserve"><value>Compression level</value></data>
+  <data name="CompressPassword.Header" xml:space="preserve"><value>Password (optional)</value></data>
+  <data name="CompressEncrypt.Content" xml:space="preserve"><value>Encrypt file names (7z only)</value></data>
+  <data name="CompressGo.Content" xml:space="preserve"><value>Start compression</value></data>
+  <data name="ExtractTitle.Text" xml:space="preserve"><value>Extract archive</value></data>
+  <data name="ExtractArchive.Header" xml:space="preserve"><value>Archive</value></data>
+  <data name="ExtractOutput.Header" xml:space="preserve"><value>Extract to</value></data>
+  <data name="ExtractOverwrite.Header" xml:space="preserve"><value>Overwrite policy</value></data>
+  <data name="ExtractPassword.Header" xml:space="preserve"><value>Password (for encrypted archives)</value></data>
+  <data name="ExtractGo.Content" xml:space="preserve"><value>Extract</value></data>
+  <data name="InfoTitle.Text" xml:space="preserve"><value>Archive info</value></data>
+  <data name="InfoPath.Text" xml:space="preserve"><value>Path</value></data>
+  <data name="InfoFormat.Text" xml:space="preserve"><value>Format</value></data>
+  <data name="InfoSize.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="InfoEntries.Text" xml:space="preserve"><value>Entries</value></data>
+  <data name="InfoCopy.Content" xml:space="preserve"><value>Copy path</value></data>
+  <data name="CopyTitle.Text" xml:space="preserve"><value>Copy path</value></data>
+  <data name="CopyGo.Content" xml:space="preserve"><value>Copy</value></data>
+  <data name="AboutTitle.Text" xml:space="preserve"><value>About</value></data>
+  <data name="AboutDesc.Text" xml:space="preserve"><value>Open-source file archiver based on 7-Zip. This window is part of the WinUI 3 shell.</value></data>
+  <data name="AboutLicense.Text" xml:space="preserve"><value>License: MIT License</value></data>
+  <data name="AboutGitHub.Content" xml:space="preserve"><value>GitHub repo (M2Team/NanaZip)</value></data>
+  <data name="SettingsTitle.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsSectionAppearance.Text" xml:space="preserve"><value>Appearance</value></data>
+  <data name="SettingsTheme.Header" xml:space="preserve"><value>Theme</value></data>
+  <data name="SettingsThemeLight.Content" xml:space="preserve"><value>Light</value></data>
+  <data name="SettingsThemeDark.Content" xml:space="preserve"><value>Dark</value></data>
+  <data name="SettingsThemeAuto.Content" xml:space="preserve"><value>Follow system</value></data>
+  <data name="SettingsMica.Header" xml:space="preserve"><value>Mica backdrop</value></data>
+  <data name="SettingsSectionIntegration.Text" xml:space="preserve"><value>System integration</value></data>
+  <data name="SettingsAssoc.Text" xml:space="preserve"><value>File associations &amp; context menu: not registered yet (writes HKCU, no admin needed).</value></data>
+  <data name="SettingsAssocButton.Content" xml:space="preserve"><value>Register associations &amp; context menu</value></data>
+  <data name="SettingsSparse.Text" xml:space="preserve"><value>Sparse package identity: not verified (click the button to register)</value></data>
+  <data name="SettingsSparseButton.Content" xml:space="preserve"><value>Register sparse package identity</value></data>
+  <data name="ProgressPause.Content" xml:space="preserve"><value>Pause</value></data>
+  <data name="ProgressCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CommonClose.Content" xml:space="preserve"><value>Close</value></data>
+  <data name="CommonCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CommonConfirm.Content" xml:space="preserve"><value>Confirm</value></data>
 </root>

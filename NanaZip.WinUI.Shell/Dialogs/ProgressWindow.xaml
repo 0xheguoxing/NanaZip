@@ -49,11 +49,13 @@
             Margin="0,4,0,0">
             <Button
                 x:Name="PauseButton"
+                x:Uid="ProgressPause"
                 Content="暂停"
                 IsEnabled="False"
                 ToolTipService.ToolTip="阶段 2 接入核心回调后可用" />
             <Button
                 x:Name="CancelButton"
+                x:Uid="ProgressCancel"
                 Content="取消"
                 Click="CancelClick" />
         </StackPanel>

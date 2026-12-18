@@ -3,21 +3,21 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Padding="24,20,24,20" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="解压压缩包" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock x:Uid="ExtractTitle" Text="解压压缩包" FontSize="18" FontWeight="SemiBold" />
         <TextBox
             x:Name="ArchiveBox"
-            Header="压缩包"
+            x:Uid="ExtractArchive" Header="压缩包"
             AutomationProperties.Name="压缩包路径"
             MinWidth="420"
             IsReadOnly="True" />
         <TextBox
             x:Name="OutputDirBox"
-            Header="解压到"
+            x:Uid="ExtractOutput" Header="解压到"
             AutomationProperties.Name="解压目标"
             MinWidth="420" />
         <ComboBox
             x:Name="OverwriteCombo"
-            Header="覆盖策略"
+            x:Uid="ExtractOverwrite" Header="覆盖策略"
             AutomationProperties.Name="覆盖策略"
             MinWidth="200"
             SelectedIndex="0">
@@ -27,11 +27,11 @@
         </ComboBox>
         <PasswordBox
             x:Name="PasswordInput"
-            Header="密码（加密压缩包时填写）"
+            x:Uid="ExtractPassword" Header="密码（加密压缩包时填写）"
             MinWidth="200" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
-            <Button Content="取消" Click="CancelClick" />
-            <Button Content="解压" Style="{ThemeResource AccentButtonStyle}" Click="ExtractClick" />
+            <Button x:Uid="CommonCancel" Content="取消" Click="CancelClick" />
+            <Button x:Uid="ExtractGo" Content="解压" Style="{ThemeResource AccentButtonStyle}" Click="ExtractClick" />
         </StackPanel>
     </StackPanel>
 </Window>

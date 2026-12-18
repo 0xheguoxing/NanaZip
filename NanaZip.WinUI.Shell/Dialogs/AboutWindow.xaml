@@ -19,13 +19,15 @@
             FontSize="12"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <TextBlock
+            x:Uid="AboutDesc"
             Text="基于 7-Zip 的开源压缩工具。本窗口属于 WinUI 3 重构壳（阶段 1 演示）。"
             TextWrapping="Wrap"
             FontSize="13" />
-        <TextBlock Text="许可证：MIT License" FontSize="13" />
+        <TextBlock x:Uid="AboutLicense" Text="许可证：MIT License" FontSize="13" />
         <HyperlinkButton
+            x:Uid="AboutGitHub"
             Content="GitHub 仓库（M2Team/NanaZip）"
             NavigateUri="https://github.com/M2Team/NanaZip" />
-        <Button Content="关闭" Click="CloseClick" HorizontalAlignment="Right" />
+        <Button x:Uid="CommonClose" Content="关闭" Click="CloseClick" HorizontalAlignment="Right" />
     </StackPanel>
 </Window>
