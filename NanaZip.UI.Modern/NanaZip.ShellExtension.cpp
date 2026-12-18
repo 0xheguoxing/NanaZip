@@ -15,7 +15,9 @@
 
 #include <shobjidl_core.h>
 
+#include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Storage.h>
 
 #include "../SevenZip/CPP/Common/Common.h"
 #include "../SevenZip/CPP/Windows/DLL.h"
@@ -165,16 +167,37 @@ namespace
         s = MyFormatNew(s, GetQuotedReducedString(name));
     }
 
+    // In the sparse-package surrogate (dllhost) GetModuleDirPrefix may return
+    // a broken path ("D:\.."). Package.InstalledLocation is written by the
+    // deployment service and is always reliable under package identity.
+    static UString GetShellBaseDir()
+    {
+        try
+        {
+            auto package = winrt::Windows::ApplicationModel::Package::Current();
+            UString dir(package.InstalledLocation().Path().c_str());
+            if (dir.Back() != L'\\')
+            {
+                dir += L'\\';
+            }
+            return dir;
+        }
+        catch (...)
+        {
+        }
+        return fs2us(NWindows::NDLL::GetModuleDirPrefix());
+    }
+
     static UString GetNanaZipPath()
     {
-        return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + L"NanaZip.Modern.FileManager.exe";
+        return GetShellBaseDir() + L"NanaZip.Universal.Windows.exe";
     }
 
     // Phase 3.5: route shell menu commands to the WinUI 3 shell
     // (kernel untouched; falls back to the classic engine when absent)
     static UString GetWinUIShellPath()
     {
-        return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + L"NanaZip.WinUI.Shell.exe";
+        return GetShellBaseDir() + L"NanaZip.WinUI.Shell.exe";
     }
 
     static bool WinUIShellExists()

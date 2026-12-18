@@ -16,11 +16,13 @@ WinUI 3 重构的可行性验证工程。目标：**免安装 + 非打包自包�
 ## 构建与运行
 
 ```powershell
-cd NanaZip.WinUI.Shell
-dotnet build -c Release -m:4
+# 必须用 VS 的 MSBuild（dotnet CLI 缺 PRIgen/AppxPackage 任务），仓库根执行
+& "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe" `
+  "NanaZip.WinUI.Shell\NanaZip.WinUI.Shell.csproj" /t:Restore;Build `
+  /p:Configuration=Release /p:Platform=x64 /m:4 /v:minimal
 ```
 
-产物：`bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\`（自包含目录，可整个拷走）。
+产物：`Output\Binaries\Release\x64\net8.0-windows10.0.19041.0\`（自包含目录，可整个拷走）。
 
 运行前置：引擎可执行文件（`NanaZip.Universal.Console.exe`）需要与本工程输出同目录，
 或设置环境变量 `NANAZIP_ENGINE` 指向其路径。原生引擎构建：
@@ -74,3 +76,20 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
 
 构建产物：`Output\Binaries\Release\x64\`（引擎全套 + 编解码器）与
 `Output\Binaries\Release\x64\net8.0-windows10.0.19041.0\`（壳，自包含目录）。
+
+## 稀疏包身份与 Win11 右键菜单（2026-12-18 打通）
+
+- 注册：`tools\register-sparse.ps1`，成功后重启一次 Explorer。
+- **package identity 的 PRI 陷阱**：有包身份后 WinUI/XAML 按 MSIX 约定在包根找
+  `resources.pri`，而 `WindowsPackageType=None` 的 PRIGen 只产出
+  `NanaZip.WinUI.Shell.pri`。缺 `resources.pri` 时窗口一启动就 0xc000027b
+  （stowed XAML parse exception 0x802b000a，Application.Start 内）。
+  工程里加了 MSBuild Target `CopyProjectPriForSparsePackage`：Build 后把
+  `<AssemblyName>.pri` 复制为 `resources.pri`，两个文件名并存，非打包运行不受影响。
+  背景：WindowsAppSDK #6375 / #6376。
+- ShellExtension 在 dllhost（有包身份）里 `GetModuleDirPrefix()` 会给出坏路径，
+  故改用 `Package.Current.InstalledLocation` 作为基准目录（`GetShellBaseDir()`）。
+- 验证（FlaUI UIA 右键探针 `UiTest\CtxProbe`，`NanaZip.CtxProbe.exe --invoke`）：
+  Win11 新式右键菜单出现带 NanaZip 图标的 “NanaZip Preview” 分组 -> 子菜单
+  Add to archive... / Add to "x.7z" / Add to "x.zip" / CRC-32 / CRC-64 / SHA-1 /
+  SHA-256 / *；点 Add to archive... 能拉起 WinUI 壳的「新建压缩包」对话框。

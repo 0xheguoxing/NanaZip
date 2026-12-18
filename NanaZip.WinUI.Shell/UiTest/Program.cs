@@ -86,7 +86,8 @@ void Shot(UIA3Automation automation, string title, string name)
     }
     else
     {
-        report.Add($"[SHOT-SKIP] {name}: {captureTask.IsCompleted ? captureTask.Result : "超时"}");
+        var shotState = captureTask.IsCompleted ? captureTask.Result : "超时";
+        report.Add($"[SHOT-SKIP] {name}: {shotState}");
     }
 }
 

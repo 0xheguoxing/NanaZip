@@ -58,4 +58,20 @@
         </None>
     </ItemGroup>
 
+    <!--
+        Sparse package identity fix: once the app runs with package identity, WinUI/XAML
+        resolves ms-appx resources through the MSIX convention (resources.pri in the
+        package root) instead of the unpackaged <AssemblyName>.pri that PRIGen emits.
+        Without resources.pri Application.Start throws a stowed XAML parse exception
+        (0xc000027b / 0x802b000a). Ship both names so the same xcopy folder works
+        both with and without package identity (WASDK issue #6375 / #6376).
+    -->
+    <Target Name="CopyProjectPriForSparsePackage"
+            AfterTargets="Build"
+            Condition="Exists('$(TargetDir)$(TargetName).pri')">
+        <Copy SourceFiles="$(TargetDir)$(TargetName).pri"
+              DestinationFiles="$(TargetDir)resources.pri"
+              SkipUnchangedFiles="true" />
+    </Target>
+
 </Project>
