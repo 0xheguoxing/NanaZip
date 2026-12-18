@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package
     xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-    xmlns:uap13="http://schemas.microsoft.com/appx/manifest/uap/windows10/13"
-    IgnorableNamespaces="uap13">
+    xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+    xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+    xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+    xmlns:desktop10="http://schemas.microsoft.com/appx/manifest/desktop/windows10/10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    IgnorableNamespaces="com desktop4 desktop5 desktop10 rescap">
 
-    <Identity
-        Name="NanaZip.Pkg"
-        Publisher="CN=NanaZip Dev"
-        Version="1.0.0.0" />
+    <Identity Name="NanaZip.Pkg" Publisher="CN=NanaZip Dev" Version="1.0.0.0" />
 
     <Properties>
         <DisplayName>NanaZip Shell Identity</DisplayName>
         <PublisherDisplayName>NanaZip Dev</PublisherDisplayName>
         <Logo>Assets\PackageLogo.png</Logo>
-        <uap13:AllowExternalContent>true</uap13:AllowExternalContent>
     </Properties>
 
     <Resources>
@@ -25,6 +26,46 @@
         <TargetDeviceFamily
             Name="Windows.Desktop"
             MinVersion="10.0.19041.0"
-            MaxVersionTested="10.0.26100.0" />
+            MaxVersionTested="10.0.28000.0" />
     </Dependencies>
+
+    <Capabilities>
+        <rescap:Capability Name="runFullTrust" />
+    </Capabilities>
+
+    <Applications>
+        <Application
+            Id="NanaZipShell"
+            Executable="NanaZip.WinUI.Shell.exe"
+            EntryPoint="Windows.FullTrustApplication">
+            <uap:VisualElements
+                DisplayName="NanaZip Shell"
+                Description="NanaZip WinUI 3 Shell"
+                BackgroundColor="transparent"
+                Square150x150Logo="Assets\PackageLogo.png"
+                Square44x44Logo="Assets\PackageLogo.png" />
+            <Extensions>
+                <desktop4:Extension Category="windows.fileExplorerContextMenus">
+                    <desktop4:FileExplorerContextMenus>
+                        <desktop4:ItemType Type="*">
+                            <desktop4:Verb Id="0000NanaZipShellExtension" Clsid="469D94E9-6AF4-4395-B396-99B1308F8CE5" />
+                        </desktop4:ItemType>
+                        <desktop5:ItemType Type="Directory">
+                            <desktop5:Verb Id="0000NanaZipShellExtension" Clsid="469D94E9-6AF4-4395-B396-99B1308F8CE5" />
+                        </desktop5:ItemType>
+                        <desktop10:ItemType Type="Drive">
+                            <desktop10:Verb Id="0000NanaZipShellExtension" Clsid="469D94E9-6AF4-4395-B396-99B1308F8CE5" />
+                        </desktop10:ItemType>
+                    </desktop4:FileExplorerContextMenus>
+                </desktop4:Extension>
+                <com:Extension Category="windows.comServer">
+                    <com:ComServer>
+                        <com:SurrogateServer DisplayName="NanaZip Shell Extension">
+                            <com:Class Id="469D94E9-6AF4-4395-B396-99B1308F8CE5" Path="NanaZip.ShellExtension.dll" ThreadingModel="STA" />
+                        </com:SurrogateServer>
+                    </com:ComServer>
+                </com:Extension>
+            </Extensions>
+        </Application>
+    </Applications>
 </Package>

@@ -13,7 +13,7 @@ try {
     [void][Windows.Management.Deployment.AddPackageOptions, Windows.Management.Deployment, ContentType = WindowsRuntime]
 
     $pm = New-Object Windows.Management.Deployment.PackageManager
-    $manifest = Join-Path $AppFolder "NanaZip.Pkg.appxmanifest"
+    $manifest = Join-Path $AppFolder "AppxManifest.xml"
     if (-not (Test-Path $manifest)) { throw "manifest not found: $manifest" }
 
     $options = New-Object Windows.Management.Deployment.AddPackageOptions

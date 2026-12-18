@@ -11,7 +11,7 @@ namespace NanaZip.WinUI.Shell.Identity;
 /// </summary>
 public static class SparsePackageRegistrar
 {
-    private const string ManifestRelativePath = @"NanaZip.Pkg.appxmanifest";
+    private const string ManifestRelativePath = @"AppxManifest.xml";
 
     public static async Task<string> TryRegisterAsync()
     {
