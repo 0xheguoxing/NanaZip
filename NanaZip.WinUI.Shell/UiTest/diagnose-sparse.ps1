@@ -1,4 +1,4 @@
-# Diagnose which manifest shape the sparse registration accepts.
+﻿# Diagnose which manifest shape the sparse registration accepts.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime | Out-Null
 [void][Windows.Management.Deployment.PackageManager, Windows.Management.Deployment, ContentType = WindowsRuntime]

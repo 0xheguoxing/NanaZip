@@ -1,4 +1,4 @@
-# Decisive test: can this machine register ANY sparse package right now?
+﻿# Decisive test: can this machine register ANY sparse package right now?
 # Uses Microsoft's minimal identity-only manifest (no shell extensions).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime | Out-Null
