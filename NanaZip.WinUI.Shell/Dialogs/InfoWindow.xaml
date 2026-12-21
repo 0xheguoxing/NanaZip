@@ -1,4 +1,4 @@
-<Window
+﻿<Window
     x:Class="NanaZip.WinUI.Shell.Dialogs.InfoWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -22,7 +22,7 @@
             <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="InfoPath" Text="路径" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PathText" FontSize="13" TextWrapping="Wrap" />
             <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="InfoFormat" Text="格式" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="7z (LZMA2)" FontSize="13" />
+            <TextBlock x:Name="FormatText" Grid.Row="1" Grid.Column="1" FontSize="13" />
             <TextBlock Grid.Row="2" Grid.Column="0" x:Uid="InfoSize" Text="大小" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock Grid.Row="2" Grid.Column="1" x:Name="SizeText" FontSize="13" />
             <TextBlock Grid.Row="3" Grid.Column="0" x:Uid="InfoEntries" Text="条目" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
