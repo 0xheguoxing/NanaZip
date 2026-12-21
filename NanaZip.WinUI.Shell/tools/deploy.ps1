@@ -54,6 +54,8 @@ Remove-Item (Join-Path $Destination "NanaZip.WinUI.Shell.dll") -Force -ErrorActi
 
 # ---- 自带安装器：签名的 msix + 证书 + install.ps1，整目录可搬到任何位置 ----
 Copy-Item (Join-Path $PSScriptRoot "install.ps1") (Join-Path $Destination "install.ps1") -Force
+Copy-Item (Join-Path $PSScriptRoot "uninstall.ps1") (Join-Path $Destination "uninstall.ps1") -Force
+Copy-Item (Join-Path $PSScriptRoot "README.md") (Join-Path $Destination "工具说明.md") -Force
 
 & (Join-Path $PSScriptRoot "pack-sparse.ps1") -AppFolder $Destination
 if (-not (Test-Path (Join-Path $Destination "NanaZip.Pkg.msix")))

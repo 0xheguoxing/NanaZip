@@ -416,3 +416,7 @@ FodyWeavers.xsd
 
 # WinUI3 shell UI test results
 NanaZip.WinUI.Shell/UiTestResults/
+
+# Assembled portable/install folder (build output, regenerate with deploy.ps1)
+Deploy/
+
