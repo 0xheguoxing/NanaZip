@@ -1,4 +1,4 @@
-# NanaZip.WinUI.Shell（阶段 0 空壳工程）
+﻿# NanaZip.WinUI.Shell（阶段 0 空壳工程）
 
 WinUI 3 重构的可行性验证工程。目标：**免安装 + 非打包自包含 + 稀疏包身份 + 零改动驱动经典引擎**。
 
@@ -111,8 +111,9 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
 3. `desktop4/com` 扩展挂在 Application 级 `Extensions` 下，并声明 `rescap:runFullTrust`；
 4. 机器需要 msixvc 暂存组件（安装 Microsoft Store 的「游戏服务」即 GamingServices）。
 
-排障工具：`UiTest\SparseRegistrar`（C# 版注册器，绕开 PowerShell 的 WinRT 投影）
-和 `UiTest\probe-sparse.ps1`（用微软最小的仅身份清单验证部署栈本身）。
+排障工具：`UiTest\PkgProbe`（以包身份打印实际的外部位置与文件存在性）。
+早期的 `SparseRegistrar` / `probe-sparse.ps1` / `diagnose-sparse.ps1` 已在
+2026-12-21 清理，相关结论都写进了 `Documents/WinUI3Design` 与本文件。
 
 2026-12-18 下午出现过一次全环境失败：任何松散清单（包括微软最小模板）
 `AddPackageByUriAsync` / `Add-AppxPackage -Stage` 都同步抛 `0x80070057 参数错误`，
