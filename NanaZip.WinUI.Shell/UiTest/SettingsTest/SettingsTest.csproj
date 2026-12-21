@@ -11,6 +11,7 @@
     <ItemGroup>
         <!-- 直接复用壳里的配置层，保证测的是同一份代码 -->
         <Compile Include="..\..\Interop\ClassicSettings.cs" Link="ClassicSettings.cs" />
+        <Compile Include="..\..\Interop\FileAssociationService.cs" Link="FileAssociationService.cs" />
     </ItemGroup>
 
 </Project>

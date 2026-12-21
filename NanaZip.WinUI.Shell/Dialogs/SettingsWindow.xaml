@@ -44,7 +44,7 @@
                         <FontIcon Glyph="&#xE8A9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Uid="SettingsNavArchive" Content="压缩与解压" Tag="archive">
+                        <NavigationViewItem x:Uid="SettingsNavArchive" Content="压缩与解压" Tag="archive">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE7C3;" />
                     </NavigationViewItem.Icon>
@@ -52,6 +52,11 @@
                 <NavigationViewItem x:Uid="SettingsNavSystem" Content="系统集成" Tag="system">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE770;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="文件关联" Tag="assoc">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -283,6 +288,46 @@
                                         Click="BrowseToolClick"
                                         AutomationProperties.Name="浏览比较工具" />
                                 </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ================= 文件关联 ================= -->
+                    <StackPanel x:Name="AssocPanel" Spacing="0" Visibility="Collapsed">
+                        <TextBlock Text="文件关联" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,10" />
+                        <TextBlock
+                            Style="{StaticResource HintStyle}"
+                            Margin="0,0,0,10"
+                            TextWrapping="Wrap"
+                            Text="勾选后点「注册关联」，NanaZip 会出现在这些格式的「打开方式」里。Windows 10/11 不允许程序静默抢占默认程序，设为默认需要在「默认应用」里选择（下面的按钮可直接打开）。" />
+
+                        <TextBlock Text="格式" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel Spacing="10">
+                                <ScrollViewer Height="240" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="AssocCheckHost" Spacing="2" />
+                                </ScrollViewer>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="全选推荐" Click="AssocSelectRecommendedClick" />
+                                    <Button Content="全选" Click="AssocSelectAllClick" />
+                                    <Button Content="全不选" Click="AssocSelectNoneClick" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="操作" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Style="{StaticResource SettingCardStyle}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="注册关联" Click="AssocRegisterClick" />
+                                    <Button Content="移除关联" Click="AssocRemoveClick" />
+                                    <Button Content="打开“默认应用”" Click="AssocOpenDefaultsClick" />
+                                </StackPanel>
+                                <TextBlock
+                                    x:Name="AssocDetailText"
+                                    Style="{StaticResource HintStyle}"
+                                    TextWrapping="Wrap"
+                                    Text="尚未检查。" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

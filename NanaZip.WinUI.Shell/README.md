@@ -171,3 +171,19 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 **搬家**：整个目录剪切到新位置后，在新位置跑一次 `install.ps1` 即可（旧注册会被自动移除）。
 构建侧配套：`tools\pack-sparse.ps1 -AppFolder <目录>` 负责重新打包+签名。
+## 文件关联（设置 → 文件关联）
+
+`Interop\FileAssociationService.cs` 负责把 NanaZip 注册成压缩包处理程序，全部写 HKCU，无需管理员：
+
+- **ProgID**：`NanaZip.Archive`，带 `DefaultIcon`、`shell\open\command`（`--open "%1"`）、`Application` 段；
+- **Capabilities**：`HKCU\Software\NanaZip\Capabilities\FileAssociations` + `RegisteredApplications`，
+  让 NanaZip 出现在 Windows「默认应用」列表里；
+- **OpenWithProgids**：勾选的每个扩展名都写入，出现在右键「打开方式」里；
+- 老式默认值只在为空或本来就是 NanaZip 时才写，**不会抢占 WinRAR 等已有默认**；
+- 注册后调用 `SHChangeNotify(SHCNE_ASSOCCHANGED)` 让资源管理器立即刷新。
+
+44 种格式分「推荐（22）」和「其它（22）」两组，设置页可全选推荐/全选/全不选、注册、移除。
+
+⚠️ Windows 10/11 的默认程序由 `UserChoice` 哈希保护，**任何程序都无法静默设为默认**：
+注册只保证出现在「打开方式」和「默认应用」里，真正设为默认要在系统设置里点一下
+（设置页有「打开“默认应用”」按钮直达）。

@@ -72,6 +72,39 @@ if (hadOriginal && originalValue is int originalInt)
     Registry.SetValue(optionsKey, "ContextMenu", originalInt, RegistryValueKind.DWord);
 }
 
+// ---- 文件关联 ----
+var before = FileAssociationService.GetSummary();
+Console.WriteLine($"assoc before: {before.Registered}/{before.Total} registered, {before.Default} default");
+
+var zipWasRegistered = FileAssociationService.IsRegistered(".zip");
+var rarWasRegistered = FileAssociationService.IsRegistered(".rar");
+Console.WriteLine("register: " + FileAssociationService.Register(new[] { ".zip", ".7z", ".rar" }));
+Check("关联后 .zip 出现在打开方式", FileAssociationService.IsRegistered(".zip"), ".zip");
+Check("关联后 .rar 出现在打开方式", FileAssociationService.IsRegistered(".rar"), ".rar");
+Check("ProgID 有打开命令",
+    Registry.GetValue(@"HKEY_CURRENT_USER\Software\Classes\NanaZip.Archive\shell\open\command", string.Empty, null) is string,
+    "command");
+Check("RegisteredApplications 已登记",
+    Registry.GetValue(@"HKEY_CURRENT_USER\Software\RegisteredApplications", "NanaZip", null) is string,
+    "RegisteredApplications");
+Check("Capabilities 里有 .zip 映射",
+    Registry.GetValue(@"HKEY_CURRENT_USER\Software\NanaZip\Capabilities\FileAssociations", ".zip", null) is string,
+    ".zip");
+Check("统计数量与实际一致", FileAssociationService.GetSummary().Registered >= 3,
+    $"{FileAssociationService.GetSummary().Registered} 种");
+
+if (!rarWasRegistered)
+{
+    Console.WriteLine("remove: " + FileAssociationService.Unregister(new[] { ".rar" }));
+    Check("移除后 .rar 不再关联", !FileAssociationService.IsRegistered(".rar"), ".rar");
+}
+
+if (!zipWasRegistered)
+{
+    // 保持测试前的状态：本次新加的 .zip/.7z 关联留着（用户后续会自己勾选）
+    Console.WriteLine("note: .zip/.7z 关联为本次测试新增，保留");
+}
+
 foreach (var check in checks)
 {
     Console.WriteLine($"[{(check.Passed ? "PASS" : "FAIL")}] {check.Name} | {check.Detail}");

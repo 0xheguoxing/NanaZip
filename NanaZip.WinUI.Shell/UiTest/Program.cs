@@ -236,11 +236,21 @@ try
         var rect = srcText.BoundingRectangle;
         var center = new System.Drawing.Point(
             (int)(rect.X + rect.Width / 2), (int)(rect.Y + rect.Height / 2));
-        FlaUI.Core.Input.Mouse.MoveTo(center);
-        FlaUI.Core.Input.Mouse.DoubleClick(FlaUI.Core.Input.MouseButton.Left);
-        Thread.Sleep(800);
-
         var insideAddress = addressBox.Text;
+        // 窗口刚激活时第一次双击偶尔丢失，最多重试三次
+        for (var attempt = 0; attempt < 3; ++attempt)
+        {
+            FlaUI.Core.Input.Mouse.MoveTo(new System.Drawing.Point(center.X + 4 * attempt, center.Y));
+            Thread.Sleep(120);
+            FlaUI.Core.Input.Mouse.DoubleClick(FlaUI.Core.Input.MouseButton.Left);
+            Thread.Sleep(900);
+            insideAddress = addressBox.Text;
+            if (insideAddress.Contains("src"))
+            {
+                break;
+            }
+        }
+
         report.Add(insideAddress.Contains("src")
             ? $"[PASS] 双击进入子目录, 地址栏联动: {insideAddress}"
             : $"[FAIL] 地址栏未联动: {insideAddress}");

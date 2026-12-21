@@ -1,4 +1,4 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using NanaZip.WinUI.Shell.Interop;
 using System.IO;
 
@@ -27,6 +27,29 @@ public partial class App : Application
     public App()
     {
         this.InitializeComponent();
+        this.UnhandledException += (_, args) => LogCrash("XamlUnhandled", args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            LogCrash("AppDomain", args.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+            LogCrash("UnobservedTask", args.Exception);
+    }
+
+    /// <summary>
+    /// Writes unexpected exceptions to %TEMP%\NanaZipShellCrash.log. Without this
+    /// a WinUI shell that dies in a dialog leaves no trace at all.
+    /// </summary>
+    private static void LogCrash(string source, Exception? exception)
+    {
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), "NanaZipShellCrash.log");
+            File.AppendAllText(path,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {source}: {exception}{Environment.NewLine}");
+        }
+        catch
+        {
+            // 日志写不进去也不能影响主流程
+        }
     }
 
     /// <summary>

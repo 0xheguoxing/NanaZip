@@ -42,6 +42,7 @@ public sealed partial class SettingsWindow : Window
 
         this.Nav.SelectedItem = this.Nav.MenuItems[0];
         this.LoadIntoControls();
+        this.BuildAssocCheckBoxes();
         this._initialized = true;
     }
 
@@ -127,6 +128,11 @@ public sealed partial class SettingsWindow : Window
         this.ContextPanel.Visibility = tag == "context" ? Visibility.Visible : Visibility.Collapsed;
         this.ArchivePanel.Visibility = tag == "archive" ? Visibility.Visible : Visibility.Collapsed;
         this.SystemPanel.Visibility = tag == "system" ? Visibility.Visible : Visibility.Collapsed;
+        this.AssocPanel.Visibility = tag == "assoc" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "assoc")
+        {
+            this.RefreshAssocStatus();
+        }
     }
 
     private void CommandCheckBoxClick(object sender, RoutedEventArgs e)
@@ -359,6 +365,7 @@ public sealed partial class SettingsWindow : Window
         this._settings.ResetContextMenu();
         this._initialized = false;
         this.LoadIntoControls();
+        this.BuildAssocCheckBoxes();
         this._initialized = true;
         this.Persist();
     }
@@ -421,6 +428,143 @@ public sealed partial class SettingsWindow : Window
         this.AssocButton.IsEnabled = false;
         this.RegisterAssociationsRequested?.Invoke();
     }
+
+    // ---------------- 文件关联 ----------------
+
+    private readonly Dictionary<string, CheckBox> _assocBoxes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>按推荐/扩展两组生成勾选框，初始状态取自当前注册表。</summary>
+    private void BuildAssocCheckBoxes()
+    {
+        this.AssocCheckHost.Children.Clear();
+        this._assocBoxes.Clear();
+
+        foreach (var (title, extensions) in new (string, string[])[]
+        {
+            ("推荐格式", FileAssociationService.RecommendedExtensions),
+            ("其它格式", FileAssociationService.ExtraExtensions),
+        })
+        {
+            this.AssocCheckHost.Children.Add(new TextBlock
+            {
+                Text = title,
+                Margin = new Thickness(0, 6, 0, 2),
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            });
+
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+            };
+            var inRow = 0;
+            foreach (var extension in extensions)
+            {
+                var box = new CheckBox
+                {
+                    Content = extension,
+                    Tag = extension,
+                    MinWidth = 96,
+                    IsChecked = FileAssociationService.IsRegistered(extension),
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                    box, "关联 " + extension);
+                this._assocBoxes[extension] = box;
+                row.Children.Add(box);
+                if (++inRow == 8)
+                {
+                    this.AssocCheckHost.Children.Add(row);
+                    row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                    inRow = 0;
+                }
+            }
+
+            if (inRow > 0)
+            {
+                this.AssocCheckHost.Children.Add(row);
+            }
+        }
+
+        this.RefreshAssocStatus();
+    }
+
+    private List<string> CheckedExtensions() =>
+        this._assocBoxes
+            .Where(pair => pair.Value.IsChecked == true)
+            .Select(pair => pair.Key)
+            .ToList();
+
+    private void RefreshAssocStatus()
+    {
+        if (this.AssocDetailText is null)
+        {
+            return;
+        }
+
+        var (registered, defaults, total) = FileAssociationService.GetSummary();
+        this.AssocDetailText.Text =
+            $"当前：{registered}/{total} 种格式已在「打开方式」中注册，其中 {defaults} 种默认由 NanaZip 打开。" +
+            Environment.NewLine +
+            "说明：Windows 10/11 的默认程序由系统保护，程序无法静默修改；注册后到「默认应用」里选择 NanaZip 即可。";
+    }
+
+    private void SetAllChecked(bool value, bool recommendedOnly = false)
+    {
+        foreach (var (extension, box) in this._assocBoxes)
+        {
+            if (recommendedOnly && !FileAssociationService.RecommendedExtensions.Contains(
+                extension, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            box.IsChecked = value;
+        }
+    }
+
+    private void AssocSelectRecommendedClick(object sender, RoutedEventArgs e)
+    {
+        this.SetAllChecked(false);
+        this.SetAllChecked(true, recommendedOnly: true);
+    }
+
+    private void AssocSelectAllClick(object sender, RoutedEventArgs e) =>
+        this.SetAllChecked(true);
+
+    private void AssocSelectNoneClick(object sender, RoutedEventArgs e) =>
+        this.SetAllChecked(false);
+
+    private void AssocRegisterClick(object sender, RoutedEventArgs e)
+    {
+        var extensions = this.CheckedExtensions();
+        if (extensions.Count == 0)
+        {
+            this.AssocDetailText.Text = "请先勾选要关联的格式。";
+            return;
+        }
+
+        var result = FileAssociationService.Register(extensions);
+        this.AssocDetailText.Text = result;
+        this.BuildAssocCheckBoxes();
+        this.AssocDetailText.Text = result;
+    }
+
+    private void AssocRemoveClick(object sender, RoutedEventArgs e)
+    {
+        var extensions = this.CheckedExtensions();
+        if (extensions.Count == 0)
+        {
+            this.AssocDetailText.Text = "请先勾选要移除关联的格式。";
+            return;
+        }
+
+        var result = FileAssociationService.Unregister(extensions);
+        this.BuildAssocCheckBoxes();
+        this.AssocDetailText.Text = result;
+    }
+
+    private void AssocOpenDefaultsClick(object sender, RoutedEventArgs e) =>
+        FileAssociationService.OpenDefaultAppsSettings();
 
     private void CloseClick(object sender, RoutedEventArgs e)
     {

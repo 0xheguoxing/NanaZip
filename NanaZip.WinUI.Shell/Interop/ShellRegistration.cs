@@ -44,13 +44,8 @@ public static class ShellRegistration
                 command.SetValue(null, $"\"{exe}\" \"%1\"");
             }
 
-            // 扩展名 → OpenWithProgids（出现在"打开方式"候选里）
-            foreach (var extension in Extensions)
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(
-                    $@"Software\Classes\{extension}\OpenWithProgids");
-                key.SetValue(ProgId, string.Empty);
-            }
+            // 扩展名关联交给 FileAssociationService（含 Capabilities，可在“默认应用”里选择）
+            FileAssociationService.Register(FileAssociationService.RecommendedExtensions);
 
             // 静态右键动词：文件用 NanaZip 打开；目录用 NanaZip 浏览/压缩
             using (var fileVerb = Registry.CurrentUser.CreateSubKey(
