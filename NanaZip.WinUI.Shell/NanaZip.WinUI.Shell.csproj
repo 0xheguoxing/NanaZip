@@ -24,6 +24,8 @@
             经典 FM 的 NanaZip.exe 不再随包分发（源码保留在 NanaZip.UI.Classic）。
         -->
         <AssemblyName>NanaZip</AssemblyName>
+        <!-- 可执行文件图标：直接用仓库里的多尺寸 ico（16~256） -->
+        <ApplicationIcon>..\Assets\NanaZip.ico</ApplicationIcon>
         <LangVersion>latest</LangVersion>
     </PropertyGroup>
 

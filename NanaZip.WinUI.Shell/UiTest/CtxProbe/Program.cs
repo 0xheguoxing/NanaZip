@@ -463,7 +463,7 @@ static class Ctx
         for (var i = 0; i < 40 && shell is null; i++)
         {
             Thread.Sleep(250);
-            shell = Process.GetProcessesByName("NanaZip.WinUI.Shell")
+            shell = Process.GetProcessesByName("NanaZip")
                 .OrderByDescending(candidate => candidate.StartTime)
                 .FirstOrDefault();
         }

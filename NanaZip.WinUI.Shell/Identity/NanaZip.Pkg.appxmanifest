@@ -10,7 +10,7 @@
     xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
     IgnorableNamespaces="com desktop4 desktop5 desktop10 rescap uap10">
 
-    <Identity Name="NanaZip.Pkg" Publisher="CN=NanaZip Dev" Version="1.0.3.0" />
+    <Identity Name="NanaZip.Pkg" Publisher="CN=NanaZip Dev" Version="1.0.4.0" />
 
     <Properties>
         <DisplayName>NanaZip Shell Identity</DisplayName>
