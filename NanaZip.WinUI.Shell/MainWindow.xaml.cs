@@ -977,6 +977,9 @@ public sealed partial class MainWindow : Window
     {
         this._browseMode = false;
         this._archivePath = result.ArchivePath;
+        // 解压到/信息/测试/重命名/删除等命令都读这个字段：
+        // 从命令行 --open 打开时也必须同步，否则会提示"尚无已打开的压缩包"
+        this._lastArchivePath = result.ArchivePath;
         this._entries = result.Entries;
         this._currentFolder = string.Empty;
         this._backStack.Clear();
