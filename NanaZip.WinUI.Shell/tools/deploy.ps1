@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # 组装免安装便携目录（壳 + 引擎 + 编解码器），可直接 xcopy 使用。
 # 用法: powershell -File deploy.ps1 [-Destination <目录>]
 # ============================================================
@@ -52,6 +52,16 @@ Get-ChildItem $engineDir -Include "*.exe", "*.dll", "*.xbf" -Recurse -Depth 0 |
 Remove-Item (Join-Path $Destination "NanaZip.WinUI.Shell.exe") -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $Destination "NanaZip.WinUI.Shell.dll") -Force -ErrorAction SilentlyContinue
 
+# ---- 自带安装器：签名的 msix + 证书 + install.ps1，整目录可搬到任何位置 ----
+Copy-Item (Join-Path $PSScriptRoot "install.ps1") (Join-Path $Destination "install.ps1") -Force
+
+& (Join-Path $PSScriptRoot "pack-sparse.ps1") -AppFolder $Destination
+if (-not (Test-Path (Join-Path $Destination "NanaZip.Pkg.msix")))
+{
+    throw "pack-sparse.ps1 did not produce NanaZip.Pkg.msix"
+}
+
 Write-Host "DEPLOY_OK: $Destination"
 Write-Host ("files: " + (Get-ChildItem $Destination -File).Count)
 Write-Host ("size : " + [math]::Round((Get-ChildItem $Destination -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1) + " MB")
+Write-Host "装完这一步即可用：powershell -ExecutionPolicy Bypass -File install.ps1"

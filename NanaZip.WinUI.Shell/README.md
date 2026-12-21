@@ -147,3 +147,27 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
 
 改了代码后的正确顺序：`MSBuild 构建` → `tools\deploy.ps1` → `tools\fix-menu.ps1`（重装包）。
 只构建不重新部署的话，右键菜单跑的还是 Deploy 里的旧副本。
+## 一键安装：install.ps1（自定位，可随目录搬家）
+
+`tools\deploy.ps1` 会把下面这些一并放进部署目录：
+
+```
+NanaZip.exe            壳
+AppxManifest.xml       包清单
+NanaZip.Pkg.msix       已签名的身份包（21 KB，只含清单+图标）
+NanaZipDev.cer         开发证书公钥
+install.ps1            一键安装器
+```
+
+**安装**（目录在哪都行，脚本按自己所在目录定位）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+它依次做：定位目录 → 校验证书是否被本地计算机信任（未信任则提示管理员命令）
+→ 移除旧注册 → `Add-AppxPackage -ExternalLocation <当前目录>` → 打印结果。
+可选 `-RestartExplorer` 同时刷新右键菜单。
+
+**搬家**：整个目录剪切到新位置后，在新位置跑一次 `install.ps1` 即可（旧注册会被自动移除）。
+构建侧配套：`tools\pack-sparse.ps1 -AppFolder <目录>` 负责重新打包+签名。
