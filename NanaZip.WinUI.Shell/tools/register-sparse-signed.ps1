@@ -1,7 +1,7 @@
 ﻿# Signs the sparse identity package with a per-user dev certificate and installs it
 # with -ExternalLocation. Works around the broken loose-manifest API on build 28000.
 param(
-    [string]$AppFolder = 'D:\app\build_all_app\NanaZip\Output\Binaries\Release\x64\net8.0-windows10.0.19041.0',
+    [string]$AppFolder = (Join-Path $PSScriptRoot '..\..\Deploy\NanaZipShell'),
     [string]$Publisher = 'CN=NanaZip Dev'
 )
 

@@ -136,3 +136,14 @@ MSIXVC 是 GDK（Microsoft Game Development Kit）的 PC 游戏打包格式
    （AppxManifest/BlockMap/Signature），可执行文件仍在原目录（外部位置），
    实测以包身份启动时进程路径仍是 `D:\...\NanaZip.exe`。
 4. 重启一次资源管理器，Win11 右键菜单即出现带图标的 NanaZip 分组。
+## 安装位置（重要）
+
+- **构建产物**：`Output\Binaries\Release\x64\net8.0-windows10.0.19041.0\`
+- **安装/分发副本**：`Deploy\NanaZipShell\`（由 `tools\deploy.ps1` 从构建产物装配）
+
+稀疏包现在注册到 **`Deploy\NanaZipShell`**：右键菜单拉起的进程路径实测就是
+`D:\app\build_all_app\NanaZip\Deploy\NanaZipShell\NanaZip.exe`。
+`register-sparse-signed.ps1` 与 `fix-menu.ps1` 的默认目录也已改成它。
+
+改了代码后的正确顺序：`MSBuild 构建` → `tools\deploy.ps1` → `tools\fix-menu.ps1`（重装包）。
+只构建不重新部署的话，右键菜单跑的还是 Deploy 里的旧副本。

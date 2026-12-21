@@ -5,7 +5,7 @@
 #   3) signed .msix + Add-AppxPackage -ExternalLocation (fallback)
 # Prints what to do next when both fail.
 param(
-    [string]$AppFolder = (Join-Path $PSScriptRoot '..\..\Output\Binaries\Release\x64\net8.0-windows10.0.19041.0'),
+    [string]$AppFolder = (Join-Path $PSScriptRoot '..\..\Deploy\NanaZipShell'),
     [string]$Publisher = 'CN=NanaZip Dev'
 )
 
