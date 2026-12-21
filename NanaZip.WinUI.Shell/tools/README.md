@@ -1,4 +1,4 @@
-﻿# NanaZip.WinUI.Shell 工具脚本
+# NanaZip.WinUI.Shell 工具脚本
 
 WinUI 3 新壳的构建、部署、安装与诊断脚本。所有脚本都已提交到仓库，
 拷贝到哪里都能跑（安装类脚本按**自身所在目录**定位，不写死路径）。
@@ -43,3 +43,27 @@ powershell -ExecutionPolicy Bypass -File <新目录>\install.ps1
 - 稀疏包在 `C:\Program Files\WindowsApps` 下只有约 20 KB 的清单存根，
   程序本体始终留在部署目录。
 - 只构建不 `deploy.ps1` 的话，右键菜单跑的还是部署目录里的旧副本。
+## 一键回归：ui-test.ps1
+
+```powershell
+# 全量（无头 + 三套 UI 自动化，约 3 分钟，会接管鼠标键盘）
+powershell -ExecutionPolicy Bypass -File ui-test.ps1
+
+# 只跑无头检查（不弹窗口，10 秒内）
+powershell -ExecutionPolicy Bypass -File ui-test.ps1 -Mode fast
+
+# 只跑 UI 自动化
+powershell -ExecutionPolicy Bypass -File ui-test.ps1 -Mode ui
+```
+
+| 步骤 | 内容 |
+|---|---|
+| 无头自测 | `NanaZip.exe --selftest`（61 项：引擎/参数/导航/拆分合并/密码缓存…） |
+| 设置与关联层 | `NanaZip.SettingsTest`（18 项：经典配置读写、文件关联） |
+| UI 主流程 | `NanaZip.WinUI.Shell.UiTest`（33 项：冒烟、进度窗口、导航、对话框、设置、关于） |
+| 列表行为 | `NanaZip.OpenProbe`（目录合成、中文名、内层压缩包、右键菜单） |
+| 新功能 | `NanaZip.FeatureProbe`（新列、15 个菜单项、Ctrl+A/I、F7 新建、高级选项、自动刷新） |
+
+- 结果同时写入 `NanaZip.WinUI.Shell\UiTestResults\<时间戳>\ui-test.log`
+- 任何一步失败 → 退出码 1，可直接放进 CI
+- 默认会先结束残留的 `NanaZip` 进程；不想动进程时加 `-KeepRunning`

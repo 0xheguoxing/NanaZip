@@ -43,7 +43,7 @@ RunEngine($"a -t7z -mx=5 -y \"{archive}\" *", Path.Combine(work, "src"));
 
 var app = Application.Launch(exe, $"--open \"{archive}\"");
 var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(25));
-Thread.Sleep(2000);
+Thread.Sleep(2500);
 
 List<AutomationElement> Rows() =>
     window.FindAllDescendants(automation.ConditionFactory.ByControlType(ControlType.ListItem)).ToList();
@@ -120,8 +120,8 @@ List<string> MenuItemNames()
 void RightClickRow(AutomationElement row)
 {
     (MainWindow() ?? window).SetForeground();
-    Thread.Sleep(600);
-    for (var attempt = 0; attempt < 4; ++attempt)
+    Thread.Sleep(1200);
+    for (var attempt = 0; attempt < 6; ++attempt)
     {
         var bounds = row.BoundingRectangle;
         Mouse.MoveTo(new System.Drawing.Point(
@@ -133,6 +133,8 @@ void RightClickRow(AutomationElement row)
         {
             return;
         }
+
+        Thread.Sleep(400);
     }
 }
 void ClickToolbar(string name)
@@ -383,6 +385,17 @@ if (firstRow is not null)
 window.Close();
 app.WaitWhileBusy(TimeSpan.FromSeconds(5));
 Thread.Sleep(500);
+// 有残留对话框时进程不会自己退出，直接收掉，避免粘住下一次回归
+try
+{
+    if (!app.HasExited)
+    {
+        app.Kill();
+    }
+}
+catch
+{
+}
 
 Console.WriteLine($"SUMMARY: failures={failures}");
 return failures == 0 ? 0 : 1;
