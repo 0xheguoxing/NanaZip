@@ -1,4 +1,4 @@
-# NanaZip.WinUI.Shell 工具脚本
+﻿# NanaZip.WinUI.Shell 工具脚本
 
 WinUI 3 新壳的构建、部署、安装与诊断脚本。所有脚本都已提交到仓库，
 拷贝到哪里都能跑（安装类脚本按**自身所在目录**定位，不写死路径）。
@@ -9,7 +9,7 @@ WinUI 3 新壳的构建、部署、安装与诊断脚本。所有脚本都已提
 |---|---|---|
 | `deploy.ps1` | 仓库 | 把构建产物装配成自包含部署目录 `Deploy\NanaZipShell`，并生成签名好的 `NanaZip.Pkg.msix` + 证书 + 安装器 |
 | `install.ps1` | **部署目录内** | 一键安装：校验证书 → 移除旧注册 → `Add-AppxPackage -ExternalLocation <当前目录>`；`-RestartExplorer` 顺带刷新菜单 |
-| `uninstall.ps1` | 部署目录内 | 解除包身份并杀掉占用文件的进程（搬家前先跑它） |
+| `uninstall.ps1` | 部署目录内 | 完整卸载：包身份 + 文件关联（44 种格式的 OpenWithProgids/ProgID/Capabilities/默认应用）+ 开发证书 + 占用进程；加 `-All` 连部署目录一起删 |
 | `pack-sparse.ps1` | 仓库 | 构建侧打包：`makeappx` + `signtool` 生成 `NanaZip.Pkg.msix`，`-AppFolder <目录>` 可指向任意目录 |
 | `make-package-logos.py` | 仓库 | 从 `Assets\NanaZip.ico` 的 256px 母版生成包图标（44/150/50） |
 
