@@ -32,6 +32,45 @@ public static class ArchiveNavigation
             .ToList();
     }
 
+    /// <summary>
+    /// Adds the folder rows that the archive itself did not store. ZIP (and most
+    /// streaming formats) only record file paths, so "a/b/c.txt" implies "a" and
+    /// "a/b"; without these rows the archive root would list as empty.
+    /// Already-present folders (7z/tar store them explicitly) are left untouched.
+    /// </summary>
+    public static List<EngineLauncher.EntryInfo> SynthesizeFolders(
+        IReadOnlyList<EngineLauncher.EntryInfo> entries)
+    {
+        var result = new List<EngineLauncher.EntryInfo>(entries);
+        var known = new HashSet<string>(
+            entries.Where(entry => entry.IsFolder).Select(entry => Normalize(entry.Name)),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in entries)
+        {
+            var path = Normalize(entry.Name);
+            var index = path.LastIndexOf('/');
+            while (index > 0)
+            {
+                var candidate = path[..index];
+                if (known.Add(candidate))
+                {
+                    result.Add(new EngineLauncher.EntryInfo(
+                        candidate,
+                        0,
+                        0,
+                        string.Empty,
+                        "D",
+                        true));
+                }
+
+                index = candidate.LastIndexOf('/');
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Descends into a child folder ("src" → "src/core").</summary>
     public static string Descend(string folder, string childName) =>
         Normalize(folder).Length == 0

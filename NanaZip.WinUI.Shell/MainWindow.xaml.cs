@@ -1,4 +1,4 @@
-using Microsoft.UI;
+﻿using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -25,6 +25,8 @@ public sealed partial class MainWindow : Window
     private List<EngineLauncher.EntryInfo> _visibleRows = new();
     private string _currentFolder = string.Empty;
     private readonly Stack<string> _backStack = new();
+    /// <summary>嵌套压缩包返回栈：外层压缩包的路径/条目/当前位置。</summary>
+    private readonly Stack<(string Path, IReadOnlyList<EngineLauncher.EntryInfo> Entries, string Folder)> _archiveStack = new();
     private string _themeSetting = "auto";
     private bool _micaEnabled = true;
     private bool _browseMode;
@@ -1208,6 +1210,19 @@ public sealed partial class MainWindow : Window
     {
         if (this._backStack.Count == 0)
         {
+            // 已在内层压缩包的根目录：退回外层压缩包
+            if (!this._browseMode && this._archiveStack.Count > 0
+                && this._currentFolder.Length == 0)
+            {
+                var outer = this._archiveStack.Pop();
+                this._archivePath = outer.Path;
+                this._entries = outer.Entries;
+                this._currentFolder = outer.Folder;
+                this.RefreshRows();
+                this.SetStatus($"已返回外层压缩包：{outer.Path}");
+                return;
+            }
+
             return;
         }
 
@@ -1337,8 +1352,28 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // 内部压缩包：按压缩包打开（继续浏览），而不是当二进制文件预览
+        if (EngineLauncher.IsArchiveName(row.DisplayName))
+        {
+            this.SetStatus($"正在打开内层压缩包 {row.DisplayName}…");
+            await this.OpenNestedArchiveAsync(extracted, row.DisplayName);
+            return;
+        }
+
         this.SetStatus($"预览：{row.DisplayName}");
         new Dialogs.PreviewWindow(row.DisplayName, extracted).Activate();
+    }
+
+    /// <summary>
+    /// Opens an archive that lives inside the current one. The current archive is
+    /// pushed onto the archive stack so "后退" returns to it.
+    /// </summary>
+    private async Task OpenNestedArchiveAsync(string path, string displayName)
+    {
+        this._archiveStack.Push((this._archivePath, this._entries, this._currentFolder));
+        this._backStack.Clear();
+        await this.OpenPathAsync(path);
+        this.SetStatus($"内层压缩包：{displayName}（点“后退”返回上一层压缩包）");
     }
 
     /// <summary>
@@ -1475,5 +1510,209 @@ public sealed partial class MainWindow : Window
     private void SetStatus(string text)
     {
         this.StatusLeft.Text = text;
+    }
+
+    // ---------------- 列表右键菜单 ----------------
+
+    /// <summary>右键点到的行变成选中项（已选中的多行保持不变）。</summary>
+    private void FileListRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        var element = e.OriginalSource as DependencyObject;
+        while (element is not null && element is not FrameworkElement { Tag: EngineLauncher.EntryInfo })
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        if (element is FrameworkElement row && !this.FileList.SelectedItems.Contains(row))
+        {
+            this.FileList.SelectedItems.Clear();
+            this.FileList.SelectedItems.Add(row);
+        }
+    }
+
+    private List<EngineLauncher.EntryInfo> SelectedEntries() =>
+        this.FileList.SelectedItems
+            .OfType<FrameworkElement>()
+            .Select(item => item.Tag as EngineLauncher.EntryInfo)
+            .Where(entry => entry is not null)
+            .Select(entry => entry!)
+            .ToList();
+
+    /// <summary>按当前模式与选中项启用/禁用菜单项。</summary>
+    private void ListMenuOpening(object sender, object e)
+    {
+        var selection = this.SelectedEntries();
+        var inArchive = !this._browseMode && this._archivePath is not null;
+        var hasSelection = selection.Count > 0;
+
+        this.MenuOpen.IsEnabled = hasSelection;
+        this.MenuOpenOutside.IsEnabled = this._browseMode && hasSelection;
+        this.MenuExtractHere.IsEnabled = inArchive;
+        this.MenuExtractTo.IsEnabled = inArchive;
+        this.MenuTest.IsEnabled = inArchive;
+        this.MenuCopyPath.IsEnabled = hasSelection;
+        this.MenuRename.IsEnabled = inArchive && selection.Count == 1;
+        this.MenuDelete.IsEnabled = inArchive && hasSelection;
+        this.MenuInfo.IsEnabled = inArchive;
+        this.MenuHash.IsEnabled = inArchive && hasSelection;
+    }
+
+    private async void MenuOpenClick(object sender, RoutedEventArgs e)
+    {
+        var row = this.SelectedEntries().FirstOrDefault();
+        if (row is null)
+        {
+            return;
+        }
+
+        var index = this._visibleRows.FindIndex(candidate => ReferenceEquals(candidate, row));
+        if (index < 0)
+        {
+            index = this._visibleRows.FindIndex(
+                candidate => string.Equals(candidate.Name, row.Name, StringComparison.Ordinal));
+        }
+
+        await this.HandleFileListDoubleTappedAsync(index);
+    }
+
+    private void MenuOpenOutsideClick(object sender, RoutedEventArgs e)
+    {
+        var row = this.SelectedEntries().FirstOrDefault();
+        if (row is null)
+        {
+            return;
+        }
+
+        var path = row.Name.Replace('/', '\\');
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "/select,\"" + path + "\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus($"打开资源管理器失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>解压到当前位置：整包解到压缩包所在目录，选中单个目录时只解该目录。</summary>
+    private void MenuExtractHereClick(object sender, RoutedEventArgs e)
+    {
+        if (this._archivePath is null)
+        {
+            return;
+        }
+
+        var target = Path.GetDirectoryName(this._archivePath);
+        if (string.IsNullOrEmpty(target))
+        {
+            this.SetStatus("无法确定压缩包所在目录。");
+            return;
+        }
+
+        var selection = this.SelectedEntries();
+        if (selection.Count == 1 && selection[0].IsFolder)
+        {
+            this.RunExtractEntriesCoreAsync(
+                new[] { selection[0].Name }, target);
+            return;
+        }
+
+        this.DispatchOperation(() => this.RunExtractionAsync(new Dialogs.ExtractRequest(
+            this._archivePath,
+            target,
+            null,
+            "-aou")));
+    }
+
+    /// <summary>把选中的条目解到目录（右键“解压”用）。</summary>
+    private async void RunExtractEntriesCoreAsync(IReadOnlyList<string> entries, string targetDirectory)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null || this._archivePath is null)
+        {
+            this.SetStatus("未找到引擎或尚未打开压缩包。");
+            return;
+        }
+
+        Directory.CreateDirectory(targetDirectory);
+        var progressWindow = new Dialogs.ProgressWindow("正在解压", entries.Count == 1
+            ? entries[0]
+            : $"{entries.Count} 个条目");
+        progressWindow.Activate();
+        try
+        {
+            foreach (var entry in entries)
+            {
+                var operation = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractFileArgs(this._archivePath, targetDirectory, entry, null),
+                    targetDirectory,
+                    progressWindow.SetProgress,
+                    null,
+                    progressWindow.Token,
+                    progressWindow.SetStatus);
+                if (operation.Cancelled)
+                {
+                    this.SetStatus("解压已取消。");
+                    return;
+                }
+
+                if (!operation.Ok)
+                {
+                    this.ReportFailure($"解压失败（退出码 {operation.ExitCode}）。");
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            progressWindow.Close();
+        }
+
+        this.SetStatus($"已解压 {entries.Count} 个条目到 {targetDirectory}");
+    }
+
+    private void MenuExtractToClick(object sender, RoutedEventArgs e) =>
+        this.ExtractToClick(sender, e);
+
+    private void MenuTestClick(object sender, RoutedEventArgs e) =>
+        this.TestClick(sender, e);
+
+    private void MenuRenameClick(object sender, RoutedEventArgs e) =>
+        this.RenameClick(sender, e);
+
+    private void MenuDeleteClick(object sender, RoutedEventArgs e) =>
+        this.DeleteClick(sender, e);
+
+    private void MenuInfoClick(object sender, RoutedEventArgs e) =>
+        this.InfoClick(sender, e);
+
+    private void MenuHashClick(object sender, RoutedEventArgs e) =>
+        this.HashClick(sender, e);
+
+    /// <summary>复制选中条目的完整路径（压缩包内路径或磁盘路径）。</summary>
+    private void MenuCopyPathClick(object sender, RoutedEventArgs e)
+    {
+        var selection = this.SelectedEntries();
+        if (selection.Count == 0)
+        {
+            return;
+        }
+
+        var lines = this._browseMode
+            ? selection.Select(entry => entry.Name.Replace('/', '\\'))
+            : selection.Select(entry => this._archivePath + "\\"
+                + entry.Name.Replace('/', '\\'));
+        var text = string.Join(Environment.NewLine, lines);
+
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(text);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        this.SetStatus($"已复制 {selection.Count} 条路径");
     }
 }

@@ -507,6 +507,35 @@ public partial class App : Application
                 Check("TC6.3 上级返回原目录",
                     fsParent == fsRoot.Replace('\\', '/'), fsParent ?? "null");
             }
+
+            // ---------- TC7 ZIP 缺目录条目时补全 + 内层压缩包识别 ----------
+            Info("TC7: 目录合成与内层压缩包");
+            var zipLike = new List<EngineLauncher.EntryInfo>
+            {
+                new(@"报告\config.json", 10, 5, string.Empty, "A", false),
+                new(@"报告\README.md", 20, 8, string.Empty, "A", false),
+                new(@"报告\失败用例\case.json", 30, 9, string.Empty, "A", false),
+            };
+            var synthesized = ArchiveNavigation.SynthesizeFolders(zipLike);
+            var zipRoot = ArchiveNavigation.ChildrenOf(synthesized, string.Empty);
+            Check("TC7.1 ZIP 根目录不为空", zipRoot.Count == 1 && zipRoot[0].IsFolder,
+                $"根目录 {zipRoot.Count} 项：{string.Join(",", zipRoot.Select(r => r.DisplayName))}");
+            Check("TC7.2 补出两级目录",
+                synthesized.Any(e => e.IsFolder && e.DisplayName == "报告")
+                && synthesized.Any(e => e.IsFolder && e.DisplayName == "失败用例"),
+                $"共 {synthesized.Count(e => e.IsFolder)} 个目录行");
+            var reportChildren = ArchiveNavigation.ChildrenOf(synthesized, "报告");
+            Check("TC7.3 进入合成目录后列出 3 项", reportChildren.Count == 3,
+                $"实际 {reportChildren.Count} 项");
+            Check("TC7.4 重复合成不产生重复行",
+                ArchiveNavigation.SynthesizeFolders(synthesized).Count == synthesized.Count,
+                $"{synthesized.Count} → {ArchiveNavigation.SynthesizeFolders(synthesized).Count}");
+            Check("TC7.5 识别内层压缩包扩展名",
+                EngineLauncher.IsArchiveName("inner.zip")
+                && EngineLauncher.IsArchiveName("A.7Z")
+                && !EngineLauncher.IsArchiveName("readme.md")
+                && !EngineLauncher.IsArchiveName("noext"),
+                "zip/7Z 命中，md/无扩展名不命中");
         }
         catch (Exception ex)
         {

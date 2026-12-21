@@ -18,6 +18,23 @@ public static class EngineLauncher
         "NanaZip.exe",
     };
 
+    /// <summary>扩展名用于判断“列表里的这一项本身也是压缩包”。</summary>
+    private static readonly string[] ArchiveExtensions =
+    {
+        ".7z", ".zip", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz2",
+        ".zst", ".tzst", ".lzma", ".cab", ".iso", ".wim", ".swm", ".esd", ".jar",
+        ".apk", ".nupkg", ".msix", ".appx", ".msi", ".dmg", ".cpio", ".z", ".lz",
+        ".001", ".rpm", ".deb", ".arj", ".lzh",
+    };
+
+    /// <summary>True when the file name looks like an archive we can browse.</summary>
+    public static bool IsArchiveName(string name)
+    {
+        var extension = Path.GetExtension(name);
+        return extension.Length > 0
+            && ArchiveExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Sample input folder used by the smoke and demo flows.</summary>
     public static string DefaultSampleDirectory =>
         Path.Combine(Path.GetTempPath(), "NanaZipShellSmoke", "src");
@@ -261,11 +278,13 @@ public static class EngineLauncher
         var psi = new ProcessStartInfo
         {
             FileName = engine,
-            Arguments = $"l -slt -y \"{archivePath}\"",
+            Arguments = $"l -slt -y -sccUTF-8 \"{archivePath}\"",
             WorkingDirectory = Path.GetDirectoryName(archivePath)!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
+            // 引擎用 -sccUTF-8 输出，这里必须按 UTF-8 解码，否则中文名变乱码
+            StandardOutputEncoding = new System.Text.UTF8Encoding(false),
         };
         using var process = Process.Start(psi)!;
         var blocks = new List<Dictionary<string, string>>();
@@ -321,6 +340,7 @@ public static class EngineLauncher
                 encrypted == "+"));
         }
 
-        return entries;
+        // ZIP 只存文件路径、不存父目录条目：补出缺失的目录行，否则根目录为空
+        return ArchiveNavigation.SynthesizeFolders(entries);
     }
 }

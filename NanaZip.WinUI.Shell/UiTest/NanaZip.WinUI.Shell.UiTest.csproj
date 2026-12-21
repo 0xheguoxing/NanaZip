@@ -14,8 +14,8 @@
 
     <ItemGroup>
         <!-- 独立右键探针工程，有自己的 top-level Program，勿并入本工程 -->
-        <Compile Remove="CtxProbe\**;PkgProbe\**;SettingsTest\**;SparseRegistrar\**" />
-        <None Remove="CtxProbe\**;PkgProbe\**;SettingsTest\**;SparseRegistrar\**" />
+        <Compile Remove="CtxProbe\**;PkgProbe\**;SettingsTest\**;SparseRegistrar\**;ListProbe\**;OpenProbe\**" />
+        <None Remove="CtxProbe\**;PkgProbe\**;SettingsTest\**;SparseRegistrar\**;ListProbe\**;OpenProbe\**" />
     </ItemGroup>
 
 </Project>

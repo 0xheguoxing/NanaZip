@@ -496,11 +496,29 @@
                             AutomationProperties.Name="文件列表"
                             DoubleTapped="FileListDoubleTapped"
                             SelectionChanged="FileListSelectionChanged"
+                            RightTapped="FileListRightTapped"
                             Background="Transparent"
                             BorderThickness="0"
                             Padding="0"
                             ItemContainerTransitions="{x:Null}"
                             CornerRadius="0,0,8,8">
+                            <ListView.ContextFlyout>
+                                <MenuFlyout x:Name="ListMenu" Opening="ListMenuOpening">
+                                    <MenuFlyoutItem x:Name="MenuOpen" Text="打开" Click="MenuOpenClick" />
+                                    <MenuFlyoutItem x:Name="MenuOpenOutside" Text="在资源管理器中显示" Click="MenuOpenOutsideClick" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Name="MenuExtractHere" Text="解压到当前位置" Click="MenuExtractHereClick" />
+                                    <MenuFlyoutItem x:Name="MenuExtractTo" Text="解压到…" Click="MenuExtractToClick" />
+                                    <MenuFlyoutItem x:Name="MenuTest" Text="测试" Click="MenuTestClick" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Name="MenuCopyPath" Text="复制路径" Click="MenuCopyPathClick" />
+                                    <MenuFlyoutItem x:Name="MenuRename" Text="重命名…" Click="MenuRenameClick" />
+                                    <MenuFlyoutItem x:Name="MenuDelete" Text="删除" Click="MenuDeleteClick" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Name="MenuInfo" Text="信息" Click="MenuInfoClick" />
+                                    <MenuFlyoutItem x:Name="MenuHash" Text="哈希" Click="MenuHashClick" />
+                                </MenuFlyout>
+                            </ListView.ContextFlyout>
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="Padding" Value="0" />
