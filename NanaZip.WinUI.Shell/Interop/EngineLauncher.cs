@@ -70,6 +70,22 @@ public static class EngineLauncher
         long SizeBytes,
         IReadOnlyList<EntryInfo> Entries);
 
+    /// <summary>压缩包级信息（-slt 的第一个块），用于「信息」窗口。</summary>
+    public sealed record ArchiveSummary(
+        string Path,
+        string Type,
+        string Method,
+        string Solid,
+        string Encrypted,
+        ulong PhysicalSize,
+        int EntryCount,
+        string Comment)
+    {
+        public string SolidText => this.Solid == "+" ? "是" : "否";
+
+        public string EncryptedText => this.Encrypted == "+" ? "是" : "否";
+    }
+
     /// <summary>One row of the archive listing, parsed from `l -slt` output.</summary>
     public sealed record EntryInfo(
         string Name,
@@ -78,8 +94,33 @@ public static class EngineLauncher
         string Modified,
         string Attributes,
         bool IsFolder,
-        bool IsEncrypted = false)
+        bool IsEncrypted = false,
+        string Method = "",
+        string Crc = "")
     {
+        /// <summary>列表「方法」列（-slt 的 Method 字段，缺失时留空）。</summary>
+        public string MethodText => this.IsFolder
+            ? "—"
+            : string.IsNullOrEmpty(this.Method) ? "—" : this.Method;
+
+        /// <summary>列表「CRC」列。</summary>
+        public string CrcText => string.IsNullOrEmpty(this.Crc) ? "—" : this.Crc;
+
+        /// <summary>属性列：目录 D / 加密 E / 只读 R …（与经典版一致）。</summary>
+        public string AttributeText
+        {
+            get
+            {
+                var text = this.Attributes;
+                if (this.IsEncrypted && !text.Contains('E'))
+                {
+                    text += "E";
+                }
+
+                return string.IsNullOrEmpty(text) ? "—" : text;
+            }
+        }
+
         public string SizeText => this.IsFolder ? "—" : FormatSize(this.Size);
         public string PackedText => this.IsFolder ? "—" : FormatSize(this.PackedSize);
         public string RatioText => (!this.IsFolder && this.Size > 0)
@@ -330,6 +371,8 @@ public static class EngineLauncher
             block.TryGetValue("Modified", out var modified);
             block.TryGetValue("Attributes", out var attributes);
             block.TryGetValue("Encrypted", out var encrypted);
+            block.TryGetValue("Method", out var method);
+            block.TryGetValue("CRC", out var crc);
             entries.Add(new EntryInfo(
                 path,
                 ulong.TryParse(sizeText, out var size) ? size : 0UL,
@@ -337,10 +380,84 @@ public static class EngineLauncher
                 modified ?? string.Empty,
                 attributes ?? string.Empty,
                 attributes is not null && attributes.Contains('D'),
-                encrypted == "+"));
+                encrypted == "+",
+                method ?? string.Empty,
+                crc ?? string.Empty));
         }
 
         // ZIP 只存文件路径、不存父目录条目：补出缺失的目录行，否则根目录为空
         return ArchiveNavigation.SynthesizeFolders(entries);
+    }
+
+    /// <summary>
+    /// Reads the archive-level block of `l -slt` (Type/Method/Solid/Encrypted/
+    /// Physical Size/Comment) so the info window can show real values instead of
+    /// hardcoded text.
+    /// </summary>
+    public static ArchiveSummary? ReadArchiveSummary(string engine, string archivePath)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = engine,
+                Arguments = $"l -slt -y -sccUTF-8 \"{archivePath}\"",
+                WorkingDirectory = Path.GetDirectoryName(archivePath) ?? ".",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                StandardOutputEncoding = new System.Text.UTF8Encoding(false),
+            };
+
+            using var process = Process.Start(psi)!;
+            var first = new Dictionary<string, string>(StringComparer.Ordinal);
+            var entries = 0;
+            string? line;
+            var inArchiveBlock = true;
+            while ((line = process.StandardOutput.ReadLine()) is not null)
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    inArchiveBlock = first.Count == 0;
+                    continue;
+                }
+
+                if (!inArchiveBlock)
+                {
+                    if (line.StartsWith("Path = ", StringComparison.Ordinal))
+                    {
+                        ++entries;
+                    }
+
+                    continue;
+                }
+
+                var separator = line.IndexOf(" = ", StringComparison.Ordinal);
+                if (separator > 0)
+                {
+                    first[line[..separator]] = line[(separator + 3)..];
+                }
+            }
+
+            process.WaitForExit();
+            if (first.Count == 0)
+            {
+                return null;
+            }
+
+            return new ArchiveSummary(
+                first.GetValueOrDefault("Path") ?? archivePath,
+                first.GetValueOrDefault("Type") ?? string.Empty,
+                first.GetValueOrDefault("Method") ?? string.Empty,
+                first.GetValueOrDefault("Solid") ?? string.Empty,
+                first.GetValueOrDefault("Encrypted") ?? string.Empty,
+                ulong.TryParse(first.GetValueOrDefault("Physical Size"), out var size) ? size : 0UL,
+                Math.Max(0, entries - 1),
+                first.GetValueOrDefault("Comment") ?? string.Empty);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

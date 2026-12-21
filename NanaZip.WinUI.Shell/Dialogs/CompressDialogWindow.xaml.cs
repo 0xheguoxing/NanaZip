@@ -16,6 +16,21 @@ public sealed record CompressRequest(
 {
     /// <summary>移动模式: 压缩成功后删除原始条目。</summary>
     public bool DeleteInputsAfter { get; init; }
+
+    /// <summary>压缩方法（LZMA2/Deflate/BZip2…），空串表示用引擎默认。</summary>
+    public string Method { get; init; } = string.Empty;
+
+    /// <summary>字典大小（如 64m），空串表示默认。</summary>
+    public string Dictionary { get; init; } = string.Empty;
+
+    /// <summary>更新模式：空 = 添加并替换，update / freshen / sync。</summary>
+    public string UpdateMode { get; init; } = string.Empty;
+
+    /// <summary>分卷大小（MB），0 = 不分卷。</summary>
+    public int VolumeMb { get; init; }
+
+    /// <summary>排除掩码（分号分隔）。</summary>
+    public string Exclude { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -75,9 +90,27 @@ public sealed partial class CompressDialogWindow : Window
             this.EncryptNamesCheck.IsChecked == true)
         {
             DeleteInputsAfter = this._moveMode,
+            Method = this.SelectedOption(this.MethodCombo),
+            Dictionary = this.SelectedOption(this.DictionaryCombo),
+            UpdateMode = this.UpdateModeCombo.SelectedIndex switch
+            {
+                1 => "update",
+                2 => "sync",
+                _ => string.Empty,
+            },
+            VolumeMb = int.TryParse(this.VolumeBox.Text.Trim(), out var volumeMb)
+                ? Math.Max(0, volumeMb)
+                : 0,
+            Exclude = this.ExcludeBox.Text.Trim(),
         });
         this.Close();
     }
+
+    /// <summary>下拉框里第一项「默认」返回空串，其余返回内容。</summary>
+    private string SelectedOption(ComboBox combo) =>
+        combo.SelectedIndex <= 0
+            ? string.Empty
+            : (combo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? string.Empty;
 
     private void SetOutputError()
     {

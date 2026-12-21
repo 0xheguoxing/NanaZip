@@ -1,4 +1,5 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
+using NanaZip.WinUI.Shell.Interop;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using System.IO;
@@ -13,6 +14,15 @@ public sealed partial class InfoWindow : Window
     private readonly string _archivePath;
 
     public InfoWindow(string archivePath, long sizeBytes, int entryCount)
+        : this(archivePath, sizeBytes, entryCount, null)
+    {
+    }
+
+    public InfoWindow(
+        string archivePath,
+        long sizeBytes,
+        int entryCount,
+        EngineLauncher.ArchiveSummary? summary)
     {
         this.InitializeComponent();
         this._archivePath = archivePath;
@@ -27,9 +37,26 @@ public sealed partial class InfoWindow : Window
         }
 
         this.PathText.Text = archivePath;
-        this.FormatText.Text = DescribeFormat(archivePath);
+        this.FormatText.Text = summary is { Type.Length: > 0 }
+            ? summary.Type + (string.IsNullOrEmpty(summary.Method) ? string.Empty : $"（{summary.Method}）")
+            : DescribeFormat(archivePath);
         this.SizeText.Text = $"{sizeBytes} 字节";
         this.EntriesText.Text = $"{entryCount} 项";
+
+        if (this.MethodText is not null)
+        {
+            this.MethodText.Text = summary is { Method.Length: > 0 } ? summary.Method : "—";
+        }
+
+        if (this.SolidText is not null)
+        {
+            this.SolidText.Text = summary?.SolidText ?? "—";
+        }
+
+        if (this.EncryptedText is not null)
+        {
+            this.EncryptedText.Text = summary?.EncryptedText ?? "—";
+        }
     }
 
     private void CopyClick(object sender, RoutedEventArgs e)

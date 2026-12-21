@@ -86,4 +86,42 @@ public static class ArchiveNavigation
         var current = Normalize(folder);
         return current.Length == 0 ? null : ParentOf(current);
     }
+
+    /// <summary>压缩包根目录（空字符串，所有路径都相对它）。</summary>
+    public static string Root => string.Empty;
+
+    /// <summary>扩展名（小写，含点）；目录与无扩展名返回空串。</summary>
+    public static string ExtensionOf(EngineLauncher.EntryInfo entry) =>
+        entry.IsFolder
+            ? string.Empty
+            : Path.GetExtension(entry.DisplayName).ToLowerInvariant();
+
+    /// <summary>反选：当前可见行里未被选中的那些。</summary>
+    public static IReadOnlyList<EngineLauncher.EntryInfo> Invert(
+        IReadOnlyList<EngineLauncher.EntryInfo> visible,
+        ISet<string> selectedNames) =>
+        visible.Where(entry => !selectedNames.Contains(entry.Name)).ToList();
+
+    /// <summary>按类型选择：扩展名匹配的行（传空串表示"无扩展名"）。</summary>
+    public static IReadOnlyList<EngineLauncher.EntryInfo> ByExtension(
+        IReadOnlyList<EngineLauncher.EntryInfo> visible,
+        string extension)
+    {
+        var target = extension.StartsWith('.') || extension.Length == 0
+            ? extension.ToLowerInvariant()
+            : "." + extension.ToLowerInvariant();
+        return visible.Where(entry => ExtensionOf(entry) == target).ToList();
+    }
+
+    /// <summary>当前可见行里出现过的扩展名，按出现次数倒序（给"按类型选择"做候选）。</summary>
+    public static IReadOnlyList<string> DistinctExtensions(
+        IReadOnlyList<EngineLauncher.EntryInfo> visible) =>
+        visible
+            .Select(ExtensionOf)
+            .Where(extension => extension.Length > 0)
+            .GroupBy(extension => extension, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.Key)
+            .ToList();
 }

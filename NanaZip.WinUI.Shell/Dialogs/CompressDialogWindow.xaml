@@ -45,6 +45,36 @@
         <CheckBox
             x:Name="EncryptNamesCheck"
             x:Uid="CompressEncrypt" Content="加密文件名（仅 7z）" />
+
+        <Expander Header="高级选项" HorizontalAlignment="Stretch" Margin="0,4,0,0">
+            <StackPanel Spacing="8">
+                <ComboBox x:Name="MethodCombo" Header="压缩方法" MinWidth="220">
+                    <ComboBoxItem Content="默认" />
+                    <ComboBoxItem Content="LZMA2" />
+                    <ComboBoxItem Content="LZMA" />
+                    <ComboBoxItem Content="Deflate" />
+                    <ComboBoxItem Content="BZip2" />
+                    <ComboBoxItem Content="PPMd" />
+                    <ComboBoxItem Content="Copy" />
+                </ComboBox>
+                <ComboBox x:Name="DictionaryCombo" Header="字典大小" MinWidth="220">
+                    <ComboBoxItem Content="默认" />
+                    <ComboBoxItem Content="1m" />
+                    <ComboBoxItem Content="16m" />
+                    <ComboBoxItem Content="64m" />
+                    <ComboBoxItem Content="256m" />
+                    <ComboBoxItem Content="1024m" />
+                </ComboBox>
+                <ComboBox x:Name="UpdateModeCombo" Header="更新模式" MinWidth="220">
+                    <ComboBoxItem Content="添加并替换" />
+                    <ComboBoxItem Content="仅更新已有文件" />
+                    <ComboBoxItem Content="同步（删除多余项）" />
+                </ComboBox>
+                <TextBox x:Name="VolumeBox" Header="分卷大小（MB，0=不分卷）" Text="0" />
+                <TextBox x:Name="ExcludeBox" Header="排除（分号分隔，如 *.tmp;bin）" />
+            </StackPanel>
+        </Expander>
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
             <Button x:Uid="CommonCancel" Content="取消" Click="CancelClick" />
             <Button x:Uid="CompressGo" Content="开始压缩" Style="{ThemeResource AccentButtonStyle}" Click="CompressClick" />

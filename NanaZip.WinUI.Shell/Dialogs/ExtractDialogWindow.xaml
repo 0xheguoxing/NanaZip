@@ -29,6 +29,9 @@
             x:Name="PasswordInput"
             x:Uid="ExtractPassword" Header="密码（加密压缩包时填写）"
             MinWidth="200" />
+        <CheckBox x:Name="EliminateRootCheck" Content="消除多余的根目录" />
+        <CheckBox x:Name="SubfolderCheck" Content="解到以压缩包名命名的子目录" />
+        <TextBox x:Name="MaskBox" Header="只解压匹配（分号分隔，如 *.txt;*.md）" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
             <Button x:Uid="CommonCancel" Content="取消" Click="CancelClick" />
             <Button x:Uid="ExtractGo" Content="解压" Style="{ThemeResource AccentButtonStyle}" Click="ExtractClick" />

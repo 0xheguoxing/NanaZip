@@ -25,13 +25,53 @@ public static class EngineOperations
         int level = 5,
         string? password = null,
         bool encryptNames = false,
-        bool solid = true)
+        bool solid = true,
+        string? method = null,
+        string? dictionary = null,
+        string? updateMode = null,
+        long volumeBytes = 0,
+        IReadOnlyList<string>? excludes = null)
     {
         // -bsp1: 把百分比进度写到 stdout，否则重定向输出时引擎不报进度
         var args = $"a -t{format} -mx={Math.Clamp(level, 0, 9)} -y -bsp1";
         if (format == "7z" && solid)
         {
             args += " -ms=on";
+        }
+
+        // 方法（LZMA2 / Deflate / BZip2 / PPMd / Copy …）
+        if (!string.IsNullOrWhiteSpace(method))
+        {
+            args += $" -m0={method.Trim()}";
+        }
+
+        // 字典大小（例如 64m、256k）
+        if (!string.IsNullOrWhiteSpace(dictionary))
+        {
+            args += $" -md={dictionary.Trim()}";
+        }
+
+        // 分卷：-v<size>b
+        if (volumeBytes > 0)
+        {
+            args += $" -v{volumeBytes}b";
+        }
+
+        // 更新模式：添加并替换 / 仅更新 / 同步 / 刷新
+        args += updateMode?.Trim().ToLowerInvariant() switch
+        {
+            "update" => " -up0q3r2x1y2z1w2",
+            "freshen" => " -up0q3r2x1y2z1w2",
+            "sync" => " -u- -up0q0r2x2y2z2w2",
+            _ => string.Empty,
+        };
+
+        if (excludes is not null)
+        {
+            foreach (var exclude in excludes.Where(e => !string.IsNullOrWhiteSpace(e)))
+            {
+                args += $" -x!\"{exclude.Trim()}\"";
+            }
         }
 
         if (!string.IsNullOrEmpty(password))
@@ -56,15 +96,40 @@ public static class EngineOperations
         string archivePath,
         string outputDirectory,
         string? password = null,
-        string overwriteSwitch = "-y")
+        string overwriteSwitch = "-y",
+        bool eliminateRoot = false,
+        bool intoSubfolder = false,
+        string? mask = null)
     {
         var args = $"x -bsp1 {overwriteSwitch} -o\"{outputDirectory}\"";
+
+        // 消除多余根目录（经典版的 e 开关语义：只保留一层文件夹结构）
+        if (eliminateRoot)
+        {
+            args += " -spe";
+        }
+
+        if (intoSubfolder)
+        {
+            // 解到以压缩包名命名的子目录（引擎自己建）
+            args += " -ad";
+        }
+
         if (!string.IsNullOrEmpty(password))
         {
             args += $" -p{password}";
         }
 
         args += $" \"{archivePath}\"";
+
+        if (!string.IsNullOrWhiteSpace(mask))
+        {
+            foreach (var pattern in mask.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                args += $" \"{pattern.Trim()}\"";
+            }
+        }
+
         return args;
     }
 
@@ -129,6 +194,24 @@ public static class EngineOperations
     /// <summary>Computes hashes of archive contents (h command).</summary>
     public static string BuildHashArgs(string archivePath) =>
         $"h -y \"{archivePath}\"";
+
+    /// <summary>写入压缩包注释（-z 需要一个存放注释文本的文件）。</summary>
+    public static string BuildCommentArgs(string archivePath, string commentFile) =>
+        $"a -y -z\"{commentFile}\" \"{archivePath}\"";
+
+    /// <summary>
+    /// 在压缩包内新建空文件/空文件夹：7-Zip 只能把磁盘上的实体加进去，
+    /// 因此先在临时目录造一个同名空项再 a 进包。
+    /// </summary>
+    public static string BuildCreateEntryArgs(
+        string archivePath,
+        string workingDirectory,
+        string entryName) =>
+        $"a -y -spf2 \"{archivePath}\" \"{Path.Combine(workingDirectory, entryName)}\"";
+
+    /// <summary>基准测试（b 命令），用于「工具 → 基准测试」。</summary>
+    public static string BuildBenchmarkArgs(int threads = 1, string dictionary = "24") =>
+        $"b -mmt{Math.Max(1, threads)} -md={dictionary}";
 
     public static async Task<OperationResult> RunAsync(
         string engine,

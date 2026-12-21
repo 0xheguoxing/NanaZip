@@ -1,4 +1,4 @@
-﻿using Microsoft.UI;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -25,6 +25,10 @@ public sealed partial class MainWindow : Window
     private List<EngineLauncher.EntryInfo> _visibleRows = new();
     private string _currentFolder = string.Empty;
     private readonly Stack<string> _backStack = new();
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _autoRefreshTimer;
+    private string? _autoRefreshPath;
+    private DateTime _autoRefreshStamp;
+    private bool _busy;
     /// <summary>嵌套压缩包返回栈：外层压缩包的路径/条目/当前位置。</summary>
     private readonly Stack<(string Path, IReadOnlyList<EngineLauncher.EntryInfo> Entries, string Folder)> _archiveStack = new();
     private string _themeSetting = "auto";
@@ -510,7 +514,11 @@ public sealed partial class MainWindow : Window
         var size = File.Exists(this._lastArchivePath)
             ? new FileInfo(this._lastArchivePath).Length
             : 0;
-        new Dialogs.InfoWindow(this._lastArchivePath, size, this._entries.Count).Activate();
+        var engine = EngineLauncher.FindEngine();
+        var summary = engine is null
+            ? null
+            : EngineLauncher.ReadArchiveSummary(engine, this._lastArchivePath);
+        new Dialogs.InfoWindow(this._lastArchivePath, size, this._entries.Count, summary).Activate();
     }
 
     private async void HashClick(object sender, RoutedEventArgs e)
@@ -693,7 +701,15 @@ public sealed partial class MainWindow : Window
             request.Format,
             request.Level,
             request.Password,
-            request.EncryptNames);
+            request.EncryptNames,
+            solid: true,
+            method: string.IsNullOrWhiteSpace(request.Method) ? null : request.Method,
+            dictionary: string.IsNullOrWhiteSpace(request.Dictionary) ? null : request.Dictionary,
+            updateMode: string.IsNullOrWhiteSpace(request.UpdateMode) ? null : request.UpdateMode,
+            volumeBytes: request.VolumeMb > 0 ? request.VolumeMb * 1024L * 1024L : 0,
+            excludes: string.IsNullOrWhiteSpace(request.Exclude)
+                ? null
+                : request.Exclude.Split(';', StringSplitOptions.RemoveEmptyEntries));
 
         OperationResult operation;
         try
@@ -822,7 +838,10 @@ public sealed partial class MainWindow : Window
                         archive,
                         outputDirectory,
                         password,
-                        request.OverwriteSwitch),
+                        request.OverwriteSwitch,
+                        eliminateRoot: request.EliminateRoot,
+                        intoSubfolder: request.IntoSubfolder,
+                        mask: string.IsNullOrWhiteSpace(request.Mask) ? null : request.Mask),
                     outputDirectory,
                     progressWindow.SetProgress,
                     null,
@@ -842,6 +861,9 @@ public sealed partial class MainWindow : Window
                         failure = "未提供密码，已取消解压。";
                         break;
                     }
+
+                    // 记住密码：同一个包后面再解压/预览就不用再输
+                    PasswordCache.Remember(archive, entered);
 
                     password = entered;
                     operation = await EngineOperations.RunAsync(
@@ -961,6 +983,7 @@ public sealed partial class MainWindow : Window
         this.EmptyState.Visibility = Visibility.Collapsed;
         this.ArchiveList.Visibility = Visibility.Visible;
         this.RefreshRows();
+        this.StartAutoRefresh();
     }
 
     /// <summary>Enters file-system browse mode starting at the drive roots.</summary>
@@ -1123,12 +1146,16 @@ public sealed partial class MainWindow : Window
         this.ColRatioHeader.Visibility = visibility;
         this.ColModifiedHeader.Visibility = visibility;
         this.ColAttrHeader.Visibility = visibility;
+        this.ColMethodHeader.Visibility = visibility;
+        this.ColCrcHeader.Visibility = visibility;
 
         this.ColSizeDef.Width = new GridLength(details ? 90 : 0);
         this.ColPackedDef.Width = new GridLength(details ? 90 : 0);
         this.ColRatioDef.Width = new GridLength(details ? 56 : 0);
         this.ColModifiedDef.Width = new GridLength(details ? 140 : 0);
         this.ColAttrDef.Width = new GridLength(details ? 40 : 0);
+        this.ColMethodDef.Width = new GridLength(details ? 110 : 0);
+        this.ColCrcDef.Width = new GridLength(details ? 90 : 0);
     }
 
     /// <summary>Re-renders whatever the list currently shows (archive or folder).</summary>
@@ -1322,8 +1349,9 @@ public sealed partial class MainWindow : Window
         var tempDir = Path.Combine(Path.GetTempPath(), "NanaZipShellPreview");
         Directory.CreateDirectory(tempDir);
 
-        string? password = null;
-        if (row.IsEncrypted)
+        string? password = this._archivePath is null ? null : PasswordCache.TryGet(this._archivePath);
+        // 会话内已记住密码就不再弹框
+        if (row.IsEncrypted && password is null)
         {
             password = await Dialogs.PasswordDialogWindow.PromptAsync();
             if (string.IsNullOrEmpty(password))
@@ -1331,6 +1359,8 @@ public sealed partial class MainWindow : Window
                 this.SetStatus("未提供密码，已取消预览。");
                 return;
             }
+
+            PasswordCache.Remember(this._archivePath!, password);
         }
 
         var args = EngineOperations.BuildExtractFileArgs(
@@ -1452,8 +1482,8 @@ public sealed partial class MainWindow : Window
 
         // 精简视图下详细列宽归零，只留名称列
         var detailWidths = this._compactView
-            ? new double[] { 0, 0, 0, 0, 0 }
-            : new double[] { 90, 90, 56, 140, 40 };
+            ? new double[] { 0, 0, 0, 0, 0, 0, 0 }
+            : new double[] { 90, 90, 56, 140, 40, 110, 90 };
         foreach (var width in detailWidths)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
@@ -1484,6 +1514,14 @@ public sealed partial class MainWindow : Window
             var attrCell = Cell(entry.Attributes, 12, false, secondary, 12);
             Grid.SetColumn(attrCell, 5);
             grid.Children.Add(attrCell);
+
+            var methodCell = Cell(entry.MethodText, 12, false, secondary, 12);
+            Grid.SetColumn(methodCell, 6);
+            grid.Children.Add(methodCell);
+
+            var crcCell = Cell(entry.CrcText, 12, false, secondary, 12);
+            Grid.SetColumn(crcCell, 7);
+            grid.Children.Add(crcCell);
         }
 
         grid.Padding = new Thickness(14, 0, 14, 0);
@@ -1555,6 +1593,21 @@ public sealed partial class MainWindow : Window
         this.MenuDelete.IsEnabled = inArchive && hasSelection;
         this.MenuInfo.IsEnabled = inArchive;
         this.MenuHash.IsEnabled = inArchive && hasSelection;
+        this.MenuView.IsEnabled = hasSelection;
+        this.MenuEdit.IsEnabled = hasSelection;
+        this.MenuOpenDefault.IsEnabled = hasSelection;
+        this.MenuCopyTo.IsEnabled = inArchive && hasSelection;
+        this.MenuMoveTo.IsEnabled = inArchive && hasSelection;
+        this.MenuNewFolder.IsEnabled = inArchive || this._browseMode;
+        this.MenuNewFile.IsEnabled = inArchive;
+        this.MenuComment.IsEnabled = inArchive;
+        this.MenuInvert.IsEnabled = this._visibleRows.Count > 0;
+        this.MenuSelectByType.IsEnabled = this._visibleRows.Count > 0;
+        this.MenuRoot.IsEnabled = inArchive
+            ? this._currentFolder.Length > 0
+            : this._fsFolder.Length > 0;
+        this.MenuSplit.IsEnabled = hasSelection && !selection.All(entry => entry.IsFolder);
+        this.MenuOpenWith.IsEnabled = hasSelection;
     }
 
     private async void MenuOpenClick(object sender, RoutedEventArgs e)
@@ -1714,5 +1767,724 @@ public sealed partial class MainWindow : Window
         package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
         this.SetStatus($"已复制 {selection.Count} 条路径");
+    }
+
+    // ---------------- 外部程序打开（查看 / 编辑 / 系统默认） ----------------
+
+    /// <summary>把选中的单个条目提取到临时目录，返回磁盘路径。</summary>
+    private async Task<string?> ExtractSingleToTempAsync(EngineLauncher.EntryInfo row)
+    {
+        if (this._browseMode)
+        {
+            return row.Name.Replace('/', '\\');
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null || this._archivePath is null)
+        {
+            return null;
+        }
+
+        this.SetStatus($"正在提取 {row.DisplayName}…");
+        var tempDir = Path.Combine(Path.GetTempPath(), "NanaZipShellPreview");
+        Directory.CreateDirectory(tempDir);
+
+        var password = row.IsEncrypted ? PasswordCache.TryGet(this._archivePath) : null;
+        if (row.IsEncrypted && password is null)
+        {
+            password = await Dialogs.PasswordDialogWindow.PromptAsync();
+            if (string.IsNullOrEmpty(password))
+            {
+                return null;
+            }
+
+            PasswordCache.Remember(this._archivePath, password);
+        }
+
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            EngineOperations.BuildExtractFileArgs(this._archivePath, tempDir, row.Name, password),
+            tempDir,
+            null,
+            null,
+            CancellationToken.None);
+        if (!operation.Ok)
+        {
+            this.SetStatus(operation.NeedsPassword ? "密码不正确。" : $"提取失败（退出码 {operation.ExitCode}）。");
+            return null;
+        }
+
+        var extracted = Path.Combine(tempDir, row.Name.Replace('/', '\\'));
+        return File.Exists(extracted) ? extracted : null;
+    }
+
+    /// <summary>用指定方式打开选中条目（F3 查看 / F4 编辑 / 系统默认）。</summary>
+    private async Task OpenSelectedWithAsync(ExternalOpenMode mode)
+    {
+        var row = this.SelectedEntries().FirstOrDefault();
+        if (row is null)
+        {
+            this.SetStatus("请先选中一个条目。");
+            return;
+        }
+
+        if (row.IsFolder)
+        {
+            this.SetStatus("目录无法用外部程序打开。");
+            return;
+        }
+
+        var path = await this.ExtractSingleToTempAsync(row);
+        if (path is null)
+        {
+            return;
+        }
+
+        var settings = ClassicSettings.Load();
+        if (ExternalTools.NeedsConfiguration(settings, mode))
+        {
+            this.SetStatus(mode switch
+            {
+                ExternalOpenMode.Viewer => "未配置查看器：设置 → 系统集成 → 外部工具 → 查看器。",
+                ExternalOpenMode.Editor => "未配置编辑器：设置 → 系统集成 → 外部工具 → 编辑器。",
+                _ => "未配置比较工具。",
+            });
+            return;
+        }
+
+        if (!ExternalTools.Launch(mode, path))
+        {
+            this.SetStatus("启动外部程序失败。");
+            return;
+        }
+
+        this.SetStatus($"已用{mode switch
+        {
+            ExternalOpenMode.Viewer => "查看器",
+            ExternalOpenMode.Editor => "编辑器",
+            ExternalOpenMode.Diff => "比较工具",
+            _ => "系统默认程序",
+        }}打开 {row.DisplayName}");
+    }
+
+    private async void MenuViewClick(object sender, RoutedEventArgs e) =>
+        await this.OpenSelectedWithAsync(ExternalOpenMode.Viewer);
+
+    private async void MenuEditClick(object sender, RoutedEventArgs e) =>
+        await this.OpenSelectedWithAsync(ExternalOpenMode.Editor);
+
+    private async void MenuOpenDefaultClick(object sender, RoutedEventArgs e) =>
+        await this.OpenSelectedWithAsync(ExternalOpenMode.SystemDefault);
+
+    // ---------------- 复制到 / 移动到 ----------------
+
+    /// <summary>压缩包内条目「复制/移动」= 解压到目标目录（移动时再从包里删除）。</summary>
+    private async Task CopyOrMoveSelectedAsync(bool move)
+    {
+        var selection = this.SelectedEntries();
+        if (selection.Count == 0 || this._archivePath is null)
+        {
+            this.SetStatus("请先选中要" + (move ? "移动" : "复制") + "的条目。");
+            return;
+        }
+
+        var target = await Dialogs.FolderPicker.PickAsync("选择目标文件夹");
+        if (string.IsNullOrEmpty(target))
+        {
+            return;
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            return;
+        }
+
+        var progress = new Dialogs.ProgressWindow(move ? "正在移动" : "正在复制",
+            selection.Count == 1 ? selection[0].DisplayName : $"{selection.Count} 个条目");
+        progress.Activate();
+        try
+        {
+            var password = PasswordCache.TryGet(this._archivePath);
+            foreach (var entry in selection)
+            {
+                var extract = await EngineOperations.RunAsync(
+                    engine,
+                    EngineOperations.BuildExtractFileArgs(this._archivePath, target, entry.Name, password),
+                    target,
+                    progress.SetProgress,
+                    null,
+                    progress.Token,
+                    progress.SetStatus);
+                if (!extract.Ok)
+                {
+                    this.ReportFailure($"{(move ? "移动" : "复制")}失败（退出码 {extract.ExitCode}）。");
+                    return;
+                }
+            }
+
+            if (move)
+            {
+                var deleteArgs = EngineOperations.BuildDeleteArgs(
+                    this._archivePath, selection.Select(entry => entry.Name).ToList());
+                var delete = await EngineOperations.RunAsync(
+                    engine, deleteArgs, Path.GetDirectoryName(this._archivePath) ?? ".",
+                    progress.SetProgress, null, progress.Token, progress.SetStatus);
+                if (!delete.Ok)
+                {
+                    this.ReportFailure($"条目已解出，但从压缩包删除失败（退出码 {delete.ExitCode}）。");
+                    return;
+                }
+
+                this._entries = EngineLauncher.ListArchiveEntries(engine, this._archivePath);
+                this.RefreshRows();
+            }
+        }
+        finally
+        {
+            progress.Close();
+        }
+
+        this.SetStatus($"已{(move ? "移动" : "复制")} {selection.Count} 个条目到 {target}");
+    }
+
+    private async void MenuCopyToClick(object sender, RoutedEventArgs e) =>
+        await this.CopyOrMoveSelectedAsync(move: false);
+
+    private async void MenuMoveToClick(object sender, RoutedEventArgs e) =>
+        await this.CopyOrMoveSelectedAsync(move: true);
+
+    // ---------------- 新建 / 注释 ----------------
+
+    /// <summary>在压缩包内新建空文件夹或空文件。</summary>
+    private async Task CreateEntryAsync(bool folder)
+    {
+        if (this._archivePath is null)
+        {
+            this.SetStatus("请先打开一个压缩包。");
+            return;
+        }
+
+        var name = await Dialogs.TextPromptWindow.PromptAsync(
+            folder ? "新建文件夹" : "新建文件",
+            folder ? "文件夹名" : "文件名",
+            folder ? "新建文件夹" : "新建文件.txt");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            return;
+        }
+
+        var staging = Path.Combine(Path.GetTempPath(), "NanaZipShellNew");
+        if (Directory.Exists(staging))
+        {
+            Directory.Delete(staging, recursive: true);
+        }
+
+        Directory.CreateDirectory(staging);
+        var leaf = Path.Combine(staging, name);
+        if (folder)
+        {
+            Directory.CreateDirectory(leaf);
+        }
+        else
+        {
+            File.WriteAllBytes(leaf, Array.Empty<byte>());
+        }
+
+        var entryName = this._currentFolder.Length == 0
+            ? name
+            : this._currentFolder.Replace('/', '\\') + "\\" + name;
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            EngineOperations.BuildCreateEntryArgs(this._archivePath, staging, entryName),
+            staging,
+            null,
+            null,
+            CancellationToken.None);
+        if (!operation.Ok)
+        {
+            this.ReportFailure($"新建失败（退出码 {operation.ExitCode}）。");
+            return;
+        }
+
+        this._entries = EngineLauncher.ListArchiveEntries(engine, this._archivePath);
+        this.RefreshRows();
+        this.SetStatus($"已新建{(folder ? "文件夹" : "文件")} {name}");
+    }
+
+    private async void MenuNewFolderClick(object sender, RoutedEventArgs e) =>
+        await this.CreateEntryAsync(folder: true);
+
+    private async void MenuNewFileClick(object sender, RoutedEventArgs e) =>
+        await this.CreateEntryAsync(folder: false);
+
+    /// <summary>编辑压缩包注释（-z 需要注释文件）。</summary>
+    private async void MenuCommentClick(object sender, RoutedEventArgs e)
+    {
+        if (this._archivePath is null)
+        {
+            return;
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            return;
+        }
+
+        var summary = EngineLauncher.ReadArchiveSummary(engine, this._archivePath);
+        var comment = await Dialogs.TextPromptWindow.PromptAsync(
+            "压缩包注释",
+            "注释",
+            summary?.Comment ?? string.Empty,
+            multiline: true);
+        if (comment is null)
+        {
+            return;
+        }
+
+        var commentFile = Path.Combine(Path.GetTempPath(), "NanaZipShellComment.txt");
+        File.WriteAllText(commentFile, comment);
+        var operation = await EngineOperations.RunAsync(
+            engine,
+            EngineOperations.BuildCommentArgs(this._archivePath, commentFile),
+            Path.GetDirectoryName(this._archivePath) ?? ".",
+            null,
+            null,
+            CancellationToken.None);
+        this.SetStatus(operation.Ok ? "注释已保存。" : $"保存注释失败（退出码 {operation.ExitCode}）。");
+    }
+
+    // ---------------- 选择 / 导航 ----------------
+
+    private void MenuInvertClick(object sender, RoutedEventArgs e) => this.InvertSelection();
+
+    private void InvertSelection()
+    {
+        var selected = new HashSet<string>(
+            this.SelectedEntries().Select(entry => entry.Name), StringComparer.Ordinal);
+        this.FileList.SelectedItems.Clear();
+        foreach (var row in this._visibleRows.Where(entry => !selected.Contains(entry.Name)))
+        {
+            var item = this.FileList.Items
+                .OfType<FrameworkElement>()
+                .FirstOrDefault(element => ReferenceEquals(element.Tag, row));
+            if (item is not null)
+            {
+                this.FileList.SelectedItems.Add(item);
+            }
+        }
+
+        this.SetStatus($"已反选，当前选中 {this.FileList.SelectedItems.Count} 项");
+    }
+
+    private async void MenuSelectByTypeClick(object sender, RoutedEventArgs e)
+    {
+        var extensions = ArchiveNavigation.DistinctExtensions(this._visibleRows);
+        if (extensions.Count == 0)
+        {
+            this.SetStatus("当前列表没有可选的类型。");
+            return;
+        }
+
+        var choice = await Dialogs.ChoiceWindow.PickAsync("按类型选择", extensions);
+        if (string.IsNullOrEmpty(choice))
+        {
+            return;
+        }
+
+        var matches = ArchiveNavigation.ByExtension(this._visibleRows, choice);
+        this.FileList.SelectedItems.Clear();
+        foreach (var row in matches)
+        {
+            var item = this.FileList.Items
+                .OfType<FrameworkElement>()
+                .FirstOrDefault(element => ReferenceEquals(element.Tag, row));
+            if (item is not null)
+            {
+                this.FileList.SelectedItems.Add(item);
+            }
+        }
+
+        this.SetStatus($"已选中 {matches.Count} 个 {choice} 文件");
+    }
+
+    private void MenuRootClick(object sender, RoutedEventArgs e)
+    {
+        if (this._browseMode)
+        {
+            this._fsFolder = string.Empty;
+            this.RefreshFsRows();
+        }
+        else
+        {
+            this._currentFolder = ArchiveNavigation.Root;
+            this.RefreshRows();
+        }
+    }
+
+    // ---------------- 基准测试 / 合并分卷 / 自动刷新 ----------------
+
+    /// <summary>跑一次引擎基准测试（b 命令），结果在进度窗口里显示。</summary>
+    private async void BenchmarkClick(object sender, RoutedEventArgs e)
+    {
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            this.SetStatus("未找到引擎，无法跑基准测试。");
+            return;
+        }
+
+        var progress = new Dialogs.ProgressWindow("基准测试", "引擎性能基准（约 10 秒）");
+        progress.Activate();
+        try
+        {
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                EngineOperations.BuildBenchmarkArgs(1, "16"),
+                Path.GetTempPath(),
+                progress.SetProgress,
+                null,
+                progress.Token,
+                progress.SetStatus);
+            this.SetStatus(operation.Ok ? "基准测试完成。" : $"基准测试失败（退出码 {operation.ExitCode}）。");
+        }
+        finally
+        {
+            progress.Close();
+        }
+    }
+
+    /// <summary>把选中的 .001/.002… 分卷合并成一个文件。</summary>
+    private async void CombineClick(object sender, RoutedEventArgs e)
+    {
+        var selection = this.SelectedEntries();
+        var parts = selection.Select(entry => entry.Name.Replace('/', '\\')).ToList();
+        if (parts.Count == 0 && this._browseMode)
+        {
+            parts = FileSplitter.FindParts(Path.Combine(this._fsFolder.Replace('/', '\\'), "x.001")).ToList();
+        }
+
+        if (parts.Count == 0)
+        {
+            this.SetStatus("请在文件系统模式下选中分卷（.001 起）。");
+            return;
+        }
+
+        var ordered = FileSplitter.OrderParts(parts);
+        var output = ordered[0];
+        var dot = output.LastIndexOf('.');
+        if (dot > 0)
+        {
+            output = output[..dot];
+        }
+
+        try
+        {
+            var (path, total) = FileSplitter.Combine(ordered, output);
+            this.SetStatus($"已合并 {ordered.Count} 个分卷 → {Path.GetFileName(path)}（{total} 字节）");
+            if (this._browseMode)
+            {
+                this.RefreshFsRows();
+            }
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus("合并失败：" + ex.Message);
+        }
+    }
+
+    /// <summary>压缩包自动刷新：监视文件修改时间，变化后重新列目录。</summary>
+    private void StartAutoRefresh()
+    {
+        this._autoRefreshTimer ??= this.DispatcherQueue.CreateTimer();
+        this._autoRefreshTimer.Interval = TimeSpan.FromSeconds(2);
+        this._autoRefreshTimer.Tick += (_, _) => this.CheckArchiveChanged();
+        this._autoRefreshTimer.Start();
+        this._autoRefreshPath = this._archivePath;
+        this._autoRefreshStamp = this.ArchiveStamp();
+    }
+
+    private DateTime ArchiveStamp()
+    {
+        try
+        {
+            return this._archivePath is { } path && File.Exists(path)
+                ? File.GetLastWriteTimeUtc(path)
+                : DateTime.MinValue;
+        }
+        catch
+        {
+            return DateTime.MinValue;
+        }
+    }
+
+    private async void CheckArchiveChanged()
+    {
+        if (this._browseMode || this._archivePath is null || this._busy)
+        {
+            return;
+        }
+
+        var stamp = this.ArchiveStamp();
+        if (stamp == this._autoRefreshStamp || stamp == DateTime.MinValue)
+        {
+            return;
+        }
+
+        this._autoRefreshStamp = stamp;
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            return;
+        }
+
+        this._busy = true;
+        try
+        {
+            var entries = EngineLauncher.ListArchiveEntries(engine, this._archivePath);
+            this._entries = entries;
+            this.RefreshRows();
+            this.SetStatus($"压缩包已在磁盘上变化，列表已刷新（{entries.Count} 项）。");
+        }
+        finally
+        {
+            this._busy = false;
+        }
+    }
+
+    // ---------------- 键盘快捷键 ----------------
+
+    private void AccelOpen(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        var row = this.SelectedEntries().FirstOrDefault();
+        if (row is null)
+        {
+            return;
+        }
+
+        var index = this._visibleRows.FindIndex(candidate => ReferenceEquals(candidate, row));
+        _ = this.HandleFileListDoubleTappedAsync(index);
+    }
+
+    private void AccelRename(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.RenameClick(this, new RoutedEventArgs());
+    }
+
+    private async void AccelView(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await this.OpenSelectedWithAsync(ExternalOpenMode.Viewer);
+    }
+
+    private async void AccelEdit(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await this.OpenSelectedWithAsync(ExternalOpenMode.Editor);
+    }
+
+    private async void AccelCopyTo(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await this.CopyOrMoveSelectedAsync(move: false);
+    }
+
+    private async void AccelMoveTo(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await this.CopyOrMoveSelectedAsync(move: true);
+    }
+
+    private async void AccelNewFolder(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (this._browseMode)
+        {
+            // 文件系统模式：在磁盘上真的建一个文件夹
+            var target = this._fsFolder.Replace('/', '\\');
+            var name = await Dialogs.TextPromptWindow.PromptAsync("新建文件夹", "文件夹名", "新建文件夹");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(target, name));
+                this.RefreshFsRows();
+                this.SetStatus($"已新建文件夹 {name}");
+            }
+            catch (Exception ex)
+            {
+                this.SetStatus("新建失败：" + ex.Message);
+            }
+
+            return;
+        }
+
+        await this.CreateEntryAsync(folder: true);
+    }
+
+    private void AccelDelete(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.DeleteClick(this, new RoutedEventArgs());
+    }
+
+    private void AccelSelectAll(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.SelectAllClick(this, new RoutedEventArgs());
+    }
+
+    private void AccelInvert(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.InvertSelection();
+    }
+
+    private void AccelRefresh(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.RefreshClick(this, new RoutedEventArgs());
+    }
+
+    private void AccelUp(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.UpButtonClick(this, new RoutedEventArgs());
+    }
+
+    private void AccelHash(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.HashClick(this, new RoutedEventArgs());
+    }
+
+    private void AccelInfo(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        this.InfoClick(this, new RoutedEventArgs());
+    }
+
+    /// <summary>拆分磁盘上的文件（压缩包内条目先解出来再拆）。</summary>
+    private async void MenuSplitClick(object sender, RoutedEventArgs e)
+    {
+        var row = this.SelectedEntries().FirstOrDefault();
+        if (row is null || row.IsFolder)
+        {
+            this.SetStatus("请先选中要拆分的文件。");
+            return;
+        }
+
+        var path = await this.ExtractSingleToTempAsync(row);
+        if (path is null)
+        {
+            return;
+        }
+
+        var sizeText = await Dialogs.TextPromptWindow.PromptAsync(
+            "拆分文件", "每个分卷大小（MB）", FileSplitter.DefaultPartSizeMb.ToString());
+        if (!int.TryParse(sizeText, out var megabytes) || megabytes <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var parts = FileSplitter.Split(path, megabytes * 1024L * 1024L);
+            this.SetStatus($"已拆分为 {parts.Count} 个分卷：{Path.GetFileName(parts[0])} → {Path.GetFileName(parts[^1])}");
+        }
+        catch (Exception ex)
+        {
+            this.SetStatus("拆分失败：" + ex.Message);
+        }
+    }
+
+    // ---------------- 拖放 ----------------
+
+    private void FileListDragOver(object sender, DragEventArgs e)
+    {
+        e.AcceptedOperation = this._archivePath is not null
+            ? Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy
+            : Windows.ApplicationModel.DataTransfer.DataPackageOperation.None;
+        e.DragUIOverride.Caption = "添加到压缩包";
+    }
+
+    private void FileListDragItemsStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        // 拖出：先给出压缩包内路径文本（真正落盘需要先解压，属于后续增强）
+        var names = e.Items
+            .OfType<FrameworkElement>()
+            .Select(item => (item.Tag as EngineLauncher.EntryInfo)?.Name)
+            .Where(name => name is not null)
+            .ToList();
+        e.Data.SetText(string.Join(Environment.NewLine,
+            names.Select(name => this._browseMode
+                ? name!.Replace('/', '\\')
+                : this._archivePath + "\\" + name!.Replace('/', '\\'))));
+    }
+
+    private async void FileListDrop(object sender, DragEventArgs e)
+    {
+        if (this._archivePath is null)
+        {
+            this.SetStatus("请先打开一个压缩包，再把文件拖进来。");
+            return;
+        }
+
+        if (!e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        var items = await e.DataView.GetStorageItemsAsync();
+        var paths = items.Select(item => item.Path).Where(path => !string.IsNullOrEmpty(path)).ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var engine = EngineLauncher.FindEngine();
+        if (engine is null)
+        {
+            return;
+        }
+
+        var progress = new Dialogs.ProgressWindow("正在添加", $"{paths.Count} 个项目");
+        progress.Activate();
+        try
+        {
+            var operation = await EngineOperations.RunAsync(
+                engine,
+                EngineOperations.BuildCompressArgs(this._archivePath, paths, "7z", 5),
+                Path.GetDirectoryName(this._archivePath) ?? ".",
+                progress.SetProgress,
+                null,
+                progress.Token,
+                progress.SetStatus);
+            if (!operation.Ok)
+            {
+                this.ReportFailure($"添加失败（退出码 {operation.ExitCode}）。");
+                return;
+            }
+        }
+        finally
+        {
+            progress.Close();
+        }
+
+        this._entries = EngineLauncher.ListArchiveEntries(engine, this._archivePath);
+        this.RefreshRows();
+        this.SetStatus($"已添加 {paths.Count} 个项目到压缩包。");
     }
 }

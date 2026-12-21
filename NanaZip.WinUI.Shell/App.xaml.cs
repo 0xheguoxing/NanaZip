@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using NanaZip.WinUI.Shell.Interop;
 using System.IO;
 
@@ -20,6 +20,23 @@ public partial class App : Application
     /// so the shell keeps the main window hidden and exits when the work is done.
     /// </summary>
     public static bool HeadlessCommand { get; private set; }
+
+    /// <summary>主窗口句柄，文件/文件夹选择器需要它做 owner 初始化。</summary>
+    public static IntPtr ActiveWindowHandle
+    {
+        get
+        {
+            try
+            {
+                var window = Current is App { _window: { } main } ? main : null;
+                return window is null ? IntPtr.Zero : WinRT.Interop.WindowNative.GetWindowHandle(window);
+            }
+            catch
+            {
+                return IntPtr.Zero;
+            }
+        }
+    }
 
     private static int s_pendingWork;
     private static int s_openCommandWindows;
@@ -559,6 +576,132 @@ public partial class App : Application
                 && !EngineLauncher.IsArchiveName("readme.md")
                 && !EngineLauncher.IsArchiveName("noext"),
                 "zip/7Z 命中，md/无扩展名不命中");
+
+            // ---------- TC8 参数构造器（压缩/解压高级选项） ----------
+            Info("TC8: 高级参数构造");
+            var advancedCompressArgs = EngineOperations.BuildCompressArgs(
+                @"C:\out.7z",
+                new[] { @"C:\in" },
+                format: "7z",
+                level: 9,
+                password: "pw",
+                encryptNames: true,
+                solid: true,
+                method: "LZMA2",
+                dictionary: "64m",
+                updateMode: "update",
+                volumeBytes: 100L * 1024 * 1024,
+                excludes: new[] { "*.tmp", "bin" });
+            Check("TC8.1 压缩参数含方法/字典", advancedCompressArgs.Contains("-m0=LZMA2") && advancedCompressArgs.Contains("-md=64m"),
+                advancedCompressArgs);
+            Check("TC8.2 压缩参数含分卷与排除",
+                advancedCompressArgs.Contains("-v104857600b") && advancedCompressArgs.Contains("-x!\"*.tmp\""),
+                advancedCompressArgs);
+            Check("TC8.3 压缩参数含更新模式与加密头",
+                advancedCompressArgs.Contains("-up0q3r2x1y2z1w2") && advancedCompressArgs.Contains("-mhe=on"),
+                "update + mhe");
+
+            var extractArgs = EngineOperations.BuildExtractArgs(
+                @"C:\a.7z", @"C:\out", "pw", "-aos", eliminateRoot: true, intoSubfolder: true, mask: "*.txt;*.md");
+            Check("TC8.4 解压参数含 -spe/-ad/掩码",
+                extractArgs.Contains(" -spe") && extractArgs.Contains(" -ad")
+                && extractArgs.Contains("\"*.txt\"") && extractArgs.Contains("\"*.md\"")
+                && extractArgs.Contains("-aos"),
+                extractArgs);
+            Check("TC8.5 注释/新建条目参数",
+                EngineOperations.BuildCommentArgs(@"C:\a.zip", @"C:\c.txt").Contains("-z\"C:\\c.txt\"")
+                && EngineOperations.BuildCreateEntryArgs(@"C:\a.zip", @"C:\tmp", "new.txt").Contains("-spf2"),
+                "comment/create");
+            Check("TC8.6 基准测试参数", EngineOperations.BuildBenchmarkArgs(4, "24").Contains("-mmt4"),
+                EngineOperations.BuildBenchmarkArgs(4, "24"));
+
+            // ---------- TC9 拆分 / 合并 ----------
+            Info("TC9: 拆分与合并");
+            var splitDir = Path.Combine(Path.GetTempPath(), "NanaZipShellPhase2Test", "split");
+            Directory.CreateDirectory(splitDir);
+            var bigFile = Path.Combine(splitDir, "big.bin");
+            var payload = new byte[1000];
+            for (var i = 0; i < payload.Length; ++i)
+            {
+                payload[i] = (byte)(i % 251);
+            }
+
+            File.WriteAllBytes(bigFile, payload);
+            var parts = FileSplitter.Split(bigFile, 300);
+            Check("TC9.1 拆分为 4 卷", parts.Count == 4,
+                string.Join(",", parts.Select(Path.GetFileName)));
+            Check("TC9.2 分卷大小正确",
+                new FileInfo(parts[0]).Length == 300 && new FileInfo(parts[3]).Length == 100,
+                $"{new FileInfo(parts[0]).Length}/{new FileInfo(parts[3]).Length}");
+            var mergedFile = Path.Combine(splitDir, "merged.bin");
+            var (outputPath, total) = FileSplitter.Combine(parts, mergedFile);
+            Check("TC9.3 合并后长度一致", total == 1000 && new FileInfo(outputPath).Length == 1000, $"{total}");
+            Check("TC9.4 合并后内容逐字节相同",
+                File.ReadAllBytes(mergedFile).SequenceEqual(payload), "content");
+            Check("TC9.5 能找到全部分卷", FileSplitter.FindParts(parts[0]).Count == 4,
+                $"{FileSplitter.FindParts(parts[0]).Count} 个");
+
+            // ---------- TC10 密码缓存 ----------
+            Info("TC10: 密码缓存");
+            PasswordCache.Clear();
+            PasswordCache.Remember(@"C:\a.7z", "secret");
+            Check("TC10.1 记住后可取回", PasswordCache.TryGet(@"C:\a.7z") == "secret",
+                PasswordCache.TryGet(@"C:\a.7z") ?? "<null>");
+            Check("TC10.2 未记录返回 null", PasswordCache.TryGet(@"C:\b.7z") is null, "null");
+            Check("TC10.3 LastUsed 记录最后一次", PasswordCache.LastUsed == "secret",
+                PasswordCache.LastUsed ?? "<null>");
+            PasswordCache.Forget(@"C:\a.7z");
+            Check("TC10.4 Forget 后清除", PasswordCache.TryGet(@"C:\a.7z") is null, "null");
+
+            // ---------- TC11 选择辅助 / 外部工具 ----------
+            Info("TC11: 选择与外部工具");
+            var rows = new List<EngineLauncher.EntryInfo>
+            {
+                new("a.txt", 1, 1, "", "A", false),
+                new("b.txt", 1, 1, "", "A", false),
+                new("c.zip", 1, 1, "", "A", false),
+                new("dir", 0, 0, "", "D", true),
+            };
+            var inverted = ArchiveNavigation.Invert(rows, new HashSet<string>(new[] { "a.txt" }));
+            Check("TC11.1 反选排除已选", inverted.Count == 3 && inverted.All(e => e.Name != "a.txt"),
+                string.Join(",", inverted.Select(e => e.Name)));
+            Check("TC11.2 按类型选择 .txt",
+                ArchiveNavigation.ByExtension(rows, "txt").Count == 2,
+                $"{ArchiveNavigation.ByExtension(rows, "txt").Count} 个");
+            Check("TC11.3 类型候选列表",
+                ArchiveNavigation.DistinctExtensions(rows).SequenceEqual(new[] { ".txt", ".zip" }),
+                string.Join(",", ArchiveNavigation.DistinctExtensions(rows)));
+            Check("TC11.4 文本类型判定",
+                ExternalTools.IsTextPreviewable("a.txt") && ExternalTools.IsTextPreviewable("A.JSON")
+                && !ExternalTools.IsTextPreviewable("a.png"),
+                "txt/json 命中，png 不命中");
+            var settings = ClassicSettings.Load();
+            Check("TC11.5 未配置外部工具时提示配置",
+                ExternalTools.NeedsConfiguration(
+                    new ClassicSettings(), ExternalOpenMode.Viewer),
+                "Viewer 为空 → 需要配置");
+            Check("TC11.6 系统默认打开不需要工具",
+                !ExternalTools.NeedsConfiguration(settings, ExternalOpenMode.SystemDefault),
+                "SystemDefault");
+
+            // ---------- TC12 压缩包级信息 ----------
+            Info("TC12: 压缩包信息（Type/Solid/方法）");
+            if (result.ArchivePath is { Length: > 0 } infoArchive && File.Exists(infoArchive))
+            {
+                var summary = EngineLauncher.ReadArchiveSummary(
+                    EngineLauncher.FindEngine()!, infoArchive);
+                Check("TC12.1 读到压缩包信息", summary is not null,
+                    summary?.Type ?? "<null>");
+                Check("TC12.2 类型与条目数", summary is not null
+                    && summary.Type.Length > 0 && summary.EntryCount > 0,
+                    $"{summary?.Type} / {summary?.EntryCount} 项");
+                Check("TC12.3 方法字段非空", summary is not null && summary.Method.Length > 0,
+                    summary?.Method ?? "<空>");
+            }
+            else
+            {
+                Check("TC12 压缩包信息（跳过：无样例包）", true, "skipped");
+            }
         }
         catch (Exception ex)
         {

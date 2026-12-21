@@ -1,4 +1,5 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
+using NanaZip.WinUI.Shell.Interop;
 using Microsoft.UI.Xaml.Media;
 using System.IO;
 
@@ -17,6 +18,15 @@ public sealed record ExtractRequest(
         this.ArchivePaths is { Count: > 0 }
             ? this.ArchivePaths
             : new[] { this.ArchivePath };
+
+    /// <summary>消除多余的根目录（经典版的 -spe）。</summary>
+    public bool EliminateRoot { get; init; }
+
+    /// <summary>解到以压缩包名命名的子目录（-ad）。</summary>
+    public bool IntoSubfolder { get; init; }
+
+    /// <summary>只解匹配这些掩码的条目（分号分隔）。</summary>
+    public string Mask { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -77,12 +87,23 @@ public sealed partial class ExtractDialogWindow : Window
 
         var password = this.PasswordInput.Password;
         var first = this._archives.Count > 0 ? this._archives[0] : string.Empty;
+        if (!string.IsNullOrEmpty(password))
+        {
+            // 经典行为：密码记在会话里，后续解压/预览不再重复输入
+            PasswordCache.Remember(first, password);
+        }
+
         this.ExtractRequested?.Invoke(new ExtractRequest(
             first,
             outputDirectory,
             string.IsNullOrEmpty(password) ? null : password,
             OverwriteSwitches[this.OverwriteCombo.SelectedIndex],
-            this._archives));
+            this._archives)
+        {
+            EliminateRoot = this.EliminateRootCheck.IsChecked == true,
+            IntoSubfolder = this.SubfolderCheck.IsChecked == true,
+            Mask = this.MaskBox.Text.Trim(),
+        });
         this.Close();
     }
 
